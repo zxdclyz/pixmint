@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23131724'/><rect x='3' y='3' width='10' height='10' fill='%2368e4ff'/><rect x='5' y='5' width='6' height='6' fill='%23f2e9de'/></svg>" />
+    <title>Pixmint — Playground</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f131c;
+        --bar: #131826;
+        --ink: #f3eee4;
+        --muted: #919ab0;
+        --line: #262e42;
+        --accent: #68e4ff;
+        --cream: #f0dec2;
+        --chip: #1a2133;
+        --chip-on: #21344a;
+        --stage: #151a27;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif;
+      }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      #app {
+        height: 100%;
+        display: grid;
+        grid-template-rows: 52px minmax(0, 1fr) auto;
+      }
+      header, footer {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        background: var(--bar);
+      }
+      header { border-bottom: 1px solid var(--line); }
+      footer {
+        border-top: 1px solid var(--line);
+        flex-wrap: wrap;
+        position: relative;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--cream);
+        flex: 0 0 auto;
+      }
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        background: var(--accent);
+        box-shadow: 0 0 0 2px #1c2d42;
+      }
+      .picker {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 auto;
+      }
+      select, .btn {
+        background: var(--chip);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 5px 11px;
+        white-space: nowrap;
+      }
+      select {
+        min-width: 190px;
+        border-radius: 10px;
+        padding: 5px 10px;
+      }
+      .btn:hover, select:hover { border-color: #3d4b6b; }
+      .icon { width: 32px; padding: 5px 0; text-align: center; }
+      .modes { display: flex; gap: 6px; align-items: center; }
+      .btn[aria-pressed="true"] {
+        background: var(--chip-on);
+        border-color: var(--accent);
+        color: #dff8ff;
+      }
+      .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      #stage {
+        position: relative;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: auto;
+        background: var(--stage);
+      }
+      #stage.sprite {
+        background-color: #1c2130;
+        background-image:
+          linear-gradient(45deg, #252b3d 25%, transparent 25%),
+          linear-gradient(-45deg, #252b3d 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #252b3d 75%),
+          linear-gradient(-45deg, transparent 75%, #252b3d 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      }
+      #view {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        touch-action: none;
+        cursor: grab;
+        flex-shrink: 0;
+      }
+      #view:active { cursor: grabbing; }
+      #loading {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(15, 19, 28, 0.62);
+        color: var(--cream);
+        font-size: 14px;
+        letter-spacing: 0.03em;
+        pointer-events: none;
+      }
+      #loading.show { display: flex; }
+      #status {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      #status-pill {
+        background: rgba(19, 24, 38, 0.86);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 5px 12px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      #status-pill button {
+        margin-left: 8px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--accent);
+      }
+      #bill, #settings-pop {
+        display: none;
+        width: 256px;
+        padding: 10px 12px;
+        background: rgba(19, 24, 38, 0.96);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        font-size: 12px;
+      }
+      #bill.open, #settings-pop.open { display: block; }
+      #bill dl {
+        display: grid;
+        grid-template-columns: 92px 1fr;
+        gap: 4px 8px;
+        margin: 0;
+      }
+      #bill dt { color: var(--muted); }
+      #bill dd { margin: 0; text-align: right; }
+      #inset {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        padding: 6px;
+        background: rgba(19, 24, 38, 0.88);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      #inset-toggle {
+        display: block;
+        width: 100%;
+        margin: 0 0 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--cream);
+        font-size: 11px;
+        text-align: left;
+      }
+      #inset.collapsed #inset-toggle { margin: 0; }
+      #inset.collapsed #inset-view { display: none; }
+      #inset-view {
+        display: block;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+      .group {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .label { color: var(--muted); font-size: 12px; margin-right: 2px; }
+      .sun-wrap {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 8px;
+        background: var(--chip);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+      }
+      .sun-wrap input[type="range"] { width: 96px; accent-color: #f6c453; }
+      #sun-label { font-variant-numeric: tabular-nums; color: var(--cream); min-width: 38px; font-size: 12px; }
+      .spacer { flex: 1; }
+      #settings-wrap { position: relative; }
+      #settings-pop {
+        position: absolute;
+        right: 0;
+        bottom: 38px;
+        width: 210px;
+      }
+      #settings-pop label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0 0 8px;
+      }
+      #settings-pop label:last-child { margin: 0; }
+      @media (max-width: 860px) {
+        header { flex-wrap: wrap; }
+        #app { grid-template-rows: auto minmax(0, 1fr) auto; }
+        .picker { margin: 0; }
+        select { min-width: 150px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <div class="brand"><span class="brand-dot"></span><span>Pixmint</span></div>
+        <div class="picker">
+          <button id="prev" class="btn icon" type="button" aria-label="Previous">‹</button>
+          <select id="work" aria-label="Scene or Prop"></select>
+          <button id="next" class="btn icon" type="button" aria-label="Next">›</button>
+        </div>
+        <div class="modes">
+          <button id="mode-scene" class="btn" type="button" aria-pressed="true">2.5D Scene</button>
+          <button id="mode-sprite" class="btn" type="button" aria-pressed="false">Sprite Sheet</button>
+          <button id="lang-toggle" class="btn" type="button">中文</button>
+        </div>
+      </header>
+      <main id="stage">
+        <canvas id="view" width="240" height="160"></canvas>
+        <div id="loading">Loading…</div>
+        <div id="status">
+          <div id="status-pill">
+            <span id="status-text">—</span>
+            <button id="details-toggle" type="button">Stats ▾</button>
+          </div>
+          <div id="bill">
+            <dl>
+              <dt id="lbl-load">Load</dt><dd id="bill-load">—</dd>
+              <dt id="lbl-source">Source</dt><dd id="bill-source">—</dd>
+              <dt id="lbl-cpu">CPU Frame</dt><dd id="bill-cpu">—</dd>
+              <dt id="lbl-instances">Instances</dt><dd id="bill-instances">—</dd>
+              <dt id="lbl-tris">Triangles</dt><dd id="bill-tris">—</dd>
+              <dt id="lbl-palette">Palette</dt><dd id="bill-palette">—</dd>
+            </dl>
+          </div>
+        </div>
+        <div id="inset">
+          <button id="inset-toggle" type="button">1× True Size ▾</button>
+          <canvas id="inset-view" width="240" height="160"></canvas>
+        </div>
+      </main>
+      <footer>
+        <button id="spin" class="btn" type="button" aria-pressed="false">Auto-Orbit</button>
+        <button id="anim" class="btn" type="button" aria-pressed="true">Animate</button>
+        <div class="group" id="densities">
+          <span class="label" id="lbl-density">Density</span>
+          <button class="btn density" type="button" data-density="1" aria-pressed="true">1.0×</button>
+          <button class="btn density" type="button" data-density="1.5" aria-pressed="false">1.5×</button>
+          <button class="btn density" type="button" data-density="2" aria-pressed="false">2.0×</button>
+        </div>
+        <div class="sun-wrap">
+          <span class="label" id="lbl-sun">Sun</span>
+          <input id="sun-slider" type="range" min="0" max="1" step="0.01" value="0.5" />
+          <span id="sun-label">DEF</span>
+          <button id="sun-reset" class="btn" type="button" style="padding:2px 8px;font-size:11px;">↺</button>
+        </div>
+        <div class="group" id="zooms">
+          <span class="label" id="lbl-zoom">Zoom</span>
+          <button class="btn zoom" type="button" data-zoom="1">1×</button>
+          <button class="btn zoom" type="button" data-zoom="2">2×</button>
+          <button class="btn zoom" type="button" data-zoom="3" aria-pressed="true">3×</button>
+          <button class="btn zoom" type="button" data-zoom="4">4×</button>
+        </div>
+        <div class="group" id="angles">
+          <span class="label" id="lbl-angles">View</span>
+          <button class="btn angle" type="button" data-yaw="0" data-pitch="0" data-i18n="front">Front</button>
+          <button class="btn angle" type="button" data-yaw="90" data-pitch="0" data-i18n="side">Side</button>
+          <button class="btn angle" type="button" data-yaw="180" data-pitch="0" data-i18n="back">Back</button>
+          <button class="btn angle" type="button" data-yaw="45" data-pitch="25" data-i18n="top">Top</button>
+          <button class="btn angle" type="button" data-reset="1" data-i18n="reset">Reset</button>
+        </div>
+        <div class="group">
+          <span class="label" id="lbl-export">Export</span>
+          <button id="export-1x" class="btn" type="button">1× PNG</button>
+          <button id="export-4x" class="btn" type="button">4× PNG</button>
+          <button id="export-strip" class="btn" type="button">8-Dir Sprite</button>
+        </div>
+        <div class="spacer"></div>
+        <div id="settings-wrap">
+          <button id="settings-toggle" class="btn" type="button">Settings ▾</button>
+          <div id="settings-pop">
+            <label><span id="lbl-outlines">Outlines</span><input id="outlines" type="checkbox" checked /></label>
+            <label><span id="lbl-shadow">Ground Shadow</span><input id="ground-shadow" type="checkbox" checked /></label>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "pixmint-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "license": "LicenseRef-MITNC-1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "bake:playground": "tsx apps/playground/scripts/bake-static.ts",
+    "dev:playground": "npm --workspace @pixmint/playground run dev",
+    "build:playground": "npm --workspace @pixmint/playground run build",
+    "build": "npm run check && npm run build:playground",
+    "cli": "tsx packages/cli/src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
