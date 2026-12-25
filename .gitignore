@@ -1,0 +1,22 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+coverage/
+
+# Pre-baked static Playground meshes (generated at build / deploy time)
+apps/playground/public/meshes/
+
+# Logs & Temp
+*.log
+.cache/
+tmp/
+*.tmp

@@ -1,0 +1,10 @@
+{
+  "name": "@pixmint/cli",
+  "version": "0.1.0",
+  "description": "CLI for auditing, baking, previewing, and exporting Pixmint SDF pixel-art assets.",
+  "license": "LicenseRef-MITNC-1.0",
+  "type": "module",
+  "bin": {
+    "pixmint": "./src/index.ts"
+  }
+}

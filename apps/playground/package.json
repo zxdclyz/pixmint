@@ -1,0 +1,12 @@
+{
+  "name": "@pixmint/playground",
+  "version": "0.1.0",
+  "private": true,
+  "license": "LicenseRef-MITNC-1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5178 --host 127.0.0.1",
+    "bake": "tsx scripts/bake-static.ts",
+    "build": "vite build"
+  }
+}

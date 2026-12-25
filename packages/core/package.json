@@ -1,0 +1,12 @@
+{
+  "name": "@pixmint/core",
+  "version": "0.1.0",
+  "description": "Zero-dependency TypeScript 3D SDF to true 1x pixel-art mesh compiler, CPU rasterizer, and sprite exporter.",
+  "license": "LicenseRef-MITNC-1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "sideEffects": false
+}
