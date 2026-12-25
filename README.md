@@ -15,14 +15,14 @@
 <sub><a href="https://zxdclyz.github.io/pixmint/"><strong>Open Live Playground →</strong></a> · Default <code>1.5×</code> Sweet Spot · Live 360° Orbit · Zero Install</sub>
 
 <p>
-  <img src="docs/media/floating-windmill.gif" width="49%" alt="Skybound Windmill Isle diorama with spinning sails, moving shadows, and hovering airship on bright Ghibli sky" />
+  <img src="docs/media/autumn-shrine.gif" width="49%" alt="Autumn Maple Shrine and Lantern Pond diorama on deep twilight plum backdrop with drifting river lanterns, koi fish, and turning waterwheel" />
   <img src="docs/media/alpine-express.gif" width="49%" alt="Alpine Viaduct Steam Express 4-car steam train crossing a 3-arch viaduct on crisp morning sky" />
 </p>
 <p>
-  <img src="docs/media/game-town-drive.gif" width="49%" alt="103-instance sunlit town driving gameplay with smooth sub-pixel follow camera rendered on pure CPU" />
-  <img src="docs/media/game-alley-walk.gif" width="49%" alt="88-instance midnight lantern alley RPG walk with articulated hero and follow camera rendered on pure CPU" />
+  <img src="docs/media/game-ruins-quest.gif" width="49%" alt="Ancient Ruins Action-RPG sunlit sandstone sanctuary with articulated hero, floating rune crystal, bouncing slimes, and fairy companion rendered on pure CPU" />
+  <img src="docs/media/game-neon-skyway.gif" width="49%" alt="Neon Cyberpunk Skyway City rain-slicked plaza with hover-spinner, maglev pod, delivery drone, and cyber-courier rendered on pure CPU" />
 </p>
-<sub><strong>Top:</strong> Skybound Windmill Isle &amp; Alpine Viaduct Steam Express (<code>D=1.5</code>, 1.48 sky pair, ~722 KiB) &nbsp;·&nbsp; <strong>Bottom:</strong> 103-instance Sunlit Town Drive &amp; 88-instance Midnight Lantern Alley RPG Walk (exact <code>16:9</code> full-bleed moving follow-cam, pure CPU)</sub>
+<sub><strong>Top:</strong> Autumn Maple Shrine &amp; Lantern Pond &amp; Alpine Viaduct Steam Express (<code>D=1.5</code>, 1.476 warm twilight vs cool daylight pair, ~477 KiB) &nbsp;·&nbsp; <strong>Bottom:</strong> Ancient Ruins Action-RPG &amp; Neon Cyberpunk Skyway City (exact <code>16:9</code> bespoke <code>960×540</code> gameplay worlds, pure CPU, ~628 KiB)</sub>
 
 </div>
 
@@ -57,37 +57,42 @@ Most 3D-to-pixel-art tools fall into two traps:
 
 ---
 
-## Showcase Gallery (9 Living Scenes)
+## Showcase Gallery (10 Living Scenes)
 
-<sub>4 hero scenes above + 5 scenes below — 9 living scenes (plus 2 tech-wipe GIFs &amp; 1 sprite card = 12 visuals total), all rendered on pure CPU at <code>D=1.5</code> with <code>0</code> off-palette colors and <code>0</code> semi-alpha pixels.</sub>
+<sub>4 hero scenes above + 6 scenes below — 10 living scenes (plus 2 tech-wipe GIFs &amp; 1 sprite card = 13 visuals total: 12 moving GIFs + 1 PNG-8), all rendered on pure CPU at <code>D=1.5</code> with <code>0</code> off-palette colors and <code>0</code> semi-alpha pixels.</sub>
 
 <p align="center">
   <img src="docs/media/sundial-plaza.gif" width="100%" alt="Sundial Belltower Plaza 24-hour dynamic sun shadow time-lapse on warm cream backdrop" /><br />
-  <sub><strong>Sundial Belltower Plaza</strong> — 24h dynamic sun shadow time-lapse on warm cream (<code>1360×770</code>, full-width HUD timeline)</sub>
+  <sub><strong>Sundial Belltower Plaza</strong> — 24h dynamic sun shadow time-lapse on warm cream (<code>1360×770</code>, 9.6s calm sweep)</sub>
 </p>
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="docs/media/mecha-hangar.gif" width="100%" alt="Tactical Mecha Hangar animated diorama with 4 moving actors at 1.5x density" /><br />
-      <sub><strong>Tactical Mecha Hangar</strong> — 4 moving actors (<code>1.25</code>)</sub>
+      <sub><strong>Tactical Mecha Hangar</strong> — 4 moving actors (<code>1.25</code>, 9.6s)</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/media/lighthouse-cove.gif" width="100%" alt="Cliffside Lighthouse Cove diorama with bobbing trawler and buoy on bright coastal morning sky" /><br />
-      <sub><strong>Cliffside Lighthouse Cove</strong> — Bobbing trawler &amp; buoy (<code>1.25</code>)</sub>
+      <sub><strong>Cliffside Lighthouse Cove</strong> — Bobbing trawler &amp; buoy (<code>1.25</code>, 4.8s)</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/media/street-corner.gif" width="100%" alt="Sunlit Corner Café 360-degree smooth orbit on warm editorial cream" /><br />
-      <sub><strong>Sunlit Corner Café</strong> — 360° orbit, warm cream (<code>1.22</code>)</sub>
+      <sub><strong>Sunlit Corner Café</strong> — Calm 360° orbit, warm cream (<code>1.22</code>, 12.0s)</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/media/ramen-alley.gif" width="100%" alt="Midnight Ramen Alley 360-degree smooth orbit on midnight indigo backdrop" /><br />
-      <sub><strong>Midnight Ramen Alley</strong> — 360° orbit, midnight indigo (<code>1.22</code>)</sub>
+      <sub><strong>Midnight Ramen Alley</strong> — Calm 360° orbit, midnight indigo (<code>1.22</code>, 12.0s)</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/media/floating-windmill.gif" width="82%" alt="Skybound Windmill Isle diorama with spinning sails, moving shadows, and hovering airship on bright Ghibli sky" /><br />
+  <sub><strong>Skybound Windmill Isle</strong> — Spinning sails, moving shadows &amp; hovering airship (<code>1210×820</code>, 9.6s serene loop)</sub>
+</p>
 
 ### Same-Source 8-Direction Transparent Sprites
 

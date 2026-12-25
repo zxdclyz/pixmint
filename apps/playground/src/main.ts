@@ -83,13 +83,26 @@ const LIGHT_DAY_BG = '#ebe6dc';
 const LIGHT_DAY_SHADOW = '#c2bdb2';
 const NIGHT_SCENES = new Set<string>(['ramen-alley', 'mecha-hangar']);
 
+/** Calm turntable rotation speed (deg/s) for auto-orbit (30s per full 360° turn). */
+export const PLAYGROUND_ORBIT_DEG_PER_SEC = 12;
 /** Default living-animation loop duration (seconds) for showcase scenes. */
-export const DEFAULT_ANIM_CYCLE_SECONDS = 6.0;
+export const DEFAULT_ANIM_CYCLE_SECONDS = 8.0;
 /** Calmer timelapse loop duration (seconds) for the full-day sun sweep in `sundial-plaza`. */
 export const SUNDIAL_ANIM_CYCLE_SECONDS = 24.0;
 
 export function animCycleSecondsForWork(id?: string): number {
-  return id === 'sundial-plaza' ? SUNDIAL_ANIM_CYCLE_SECONDS : DEFAULT_ANIM_CYCLE_SECONDS;
+  switch (id) {
+    case 'sundial-plaza':
+      return SUNDIAL_ANIM_CYCLE_SECONDS;
+    case 'floating-windmill':
+      return 12.0;
+    case 'mecha-hangar':
+      return 10.0;
+    case 'lighthouse-cove':
+      return 8.0;
+    default:
+      return DEFAULT_ANIM_CYCLE_SECONDS;
+  }
 }
 
 export function resolvePlaygroundCamera(_mode: 'scene' | 'sprite', kind: WorkKind): CameraSpec {
@@ -909,7 +922,7 @@ function tick(ts: number): void {
   let dirty = false;
 
   if (autoOrbit && !dragging) {
-    yawDeg = (yawDeg + dt * 28) % 360;
+    yawDeg = (yawDeg + dt * PLAYGROUND_ORBIT_DEG_PER_SEC) % 360;
     dirty = true;
   }
   if (currentWork?.animated && animate) {

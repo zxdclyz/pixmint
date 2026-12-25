@@ -18,6 +18,7 @@ import {
 import {
   DEFAULT_ANIM_CYCLE_SECONDS,
   PLAYGROUND_GROUND_Z,
+  PLAYGROUND_ORBIT_DEG_PER_SEC,
   PLAYGROUND_SCENE_CAMERA_DEG,
   SUNDIAL_ANIM_CYCLE_SECONDS,
   animCycleSecondsForWork,
@@ -200,12 +201,16 @@ describe('playground isotropic density & camera helpers', () => {
     expect(resolvePlaygroundCamera('sprite', 'prop')).toEqual(DEFAULT_CAMERA);
   });
 
-  it('uses a calmer 24s sun-sweep cycle for sundial-plaza and 6s default for other animated works', () => {
+  it('uses a calm auto-orbit speed and slower per-scene animation loop durations', () => {
+    expect(PLAYGROUND_ORBIT_DEG_PER_SEC).toBe(12);
     expect(SUNDIAL_ANIM_CYCLE_SECONDS).toBe(24);
-    expect(DEFAULT_ANIM_CYCLE_SECONDS).toBe(6);
+    expect(DEFAULT_ANIM_CYCLE_SECONDS).toBe(8);
     expect(animCycleSecondsForWork('sundial-plaza')).toBe(24);
-    expect(animCycleSecondsForWork('mecha-hangar')).toBe(6);
-    expect(animCycleSecondsForWork(undefined)).toBe(6);
+    expect(animCycleSecondsForWork('floating-windmill')).toBe(12);
+    expect(animCycleSecondsForWork('mecha-hangar')).toBe(10);
+    expect(animCycleSecondsForWork('lighthouse-cove')).toBe(8);
+    expect(animCycleSecondsForWork('unknown-scene')).toBe(8);
+    expect(animCycleSecondsForWork(undefined)).toBe(8);
   });
 
   it('maps sunSlider clock piecewise-linearly with exact 07:00 / 12:00 / 18:00', () => {

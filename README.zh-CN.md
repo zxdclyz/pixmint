@@ -15,14 +15,14 @@
 <sub><a href="https://zxdclyz.github.io/pixmint/"><strong>打开在线 Playground →</strong></a> · 默认 <code>1.5×</code> 甜点密度 · 实时 360° 旋转 · 零安装即开即玩</sub>
 
 <p>
-  <img src="docs/media/floating-windmill.gif" width="49%" alt="清透吉卜力蓝天背景上的天空风车岛动态场景：风车旋转投射移动阴影、飞艇悬浮" />
+  <img src="docs/media/autumn-shrine.gif" width="49%" alt="暮色紫红背景上的红叶神社与灯笼池动态微缩场景：河灯缓缓漂过太鼓桥、锦鲤游弋、水车悠转" />
   <img src="docs/media/alpine-express.gif" width="49%" alt="清透晨雾蓝天背景上的高山峡谷高架桥蒸汽列车：4 节车厢穿梭隧道与三拱高架桥" />
 </p>
 <p>
-  <img src="docs/media/game-town-drive.gif" width="49%" alt="103 实例阳光小镇驾驶纯 CPU 动态实机画面，平滑亚像素跟随镜头" />
-  <img src="docs/media/game-alley-walk.gif" width="49%" alt="88 实例深夜灯笼小巷 RPG 漫步纯 CPU 动态实机画面，关节主角与跟随镜头" />
+  <img src="docs/media/game-ruins-quest.gif" width="49%" alt="远古遗迹动作 RPG 阳光砂岩圣殿实机画面：关节主角、悬浮符文水晶、弹性史莱姆与精灵伙伴，纯 CPU 渲染" />
+  <img src="docs/media/game-neon-skyway.gif" width="49%" alt="霓虹赛博高架城雨夜广场实机画面：悬浮跑车、磁悬浮舱、送货无人机与赛博信使，纯 CPU 渲染" />
 </p>
-<sub><strong>上：</strong>天空风车岛 &amp; 高山特快蒸汽列车（<code>D=1.5</code>，1.48 蓝天双联，约 722 KiB） &nbsp;·&nbsp; <strong>下：</strong>103 实例阳光小镇驾驶 &amp; 88 实例深夜灯笼小巷 RPG 漫步（严格 <code>16:9</code> 满屏动态跟随镜头，纯 CPU）</sub>
+<sub><strong>上：</strong>红叶神社与灯笼池 &amp; 高山特快蒸汽列车（<code>D=1.5</code>，1.476 暖暮色 vs 冷晴日双联，约 477 KiB） &nbsp;·&nbsp; <strong>下：</strong>远古遗迹动作 RPG &amp; 霓虹赛博高架城（严格 <code>16:9</code> 独立定制 <code>960×540</code> 游戏世界，纯 CPU，约 628 KiB）</sub>
 
 </div>
 
@@ -57,37 +57,42 @@
 
 ---
 
-## 场景画廊（9 个动态微缩场景）
+## 场景画廊（10 个动态微缩场景）
 
-<sub>上方 4 个主视觉场景 + 下方 5 个画廊场景，共 9 个动态场景（另含 2 枚技术拆解 GIF 与 1 张精灵图卡，总计 12 项视觉素材），全部纯 CPU <code>D=1.5</code> 渲染，<code>0</code> 越界色、<code>0</code> 半透明。</sub>
+<sub>上方 4 个主视觉场景 + 下方 6 个画廊场景，共 10 个动态场景（另含 2 枚技术拆解 GIF 与 1 张精灵图卡，总计 13 项视觉素材：12 张动态 GIF + 1 张 PNG-8），全部纯 CPU <code>D=1.5</code> 渲染，<code>0</code> 越界色、<code>0</code> 半透明。</sub>
 
 <p align="center">
   <img src="docs/media/sundial-plaza.gif" width="100%" alt="暖米白背景上的日晷钟楼广场 24 小时动态太阳阴影延时摄影" /><br />
-  <sub><strong>日晷钟楼广场</strong> — 24 小时动态太阳阴影延时摄影（<code>1360×770</code> 暖米白底，全宽时间轴清晰可读）</sub>
+  <sub><strong>日晷钟楼广场</strong> — 24 小时动态太阳阴影延时摄影（<code>1360×770</code> 暖米白底，9.6s 舒缓扫掠）</sub>
 </p>
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="docs/media/mecha-hangar.gif" width="100%" alt="1.5x 密度战术机甲机库动态场景，含 4 个运动角色" /><br />
-      <sub><strong>战术机甲机库</strong> — 4 个运动角色（<code>1.25</code>）</sub>
+      <sub><strong>战术机甲机库</strong> — 4 个运动角色（<code>1.25</code>，9.6s）</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/media/lighthouse-cove.gif" width="100%" alt="海崖灯塔湾动态场景，清透晨曦海天与随浪起伏的渔船和浮标" /><br />
-      <sub><strong>海崖灯塔湾</strong> — 随浪起伏的渔船与浮标（<code>1.25</code>）</sub>
+      <sub><strong>海崖灯塔湾</strong> — 随浪起伏的渔船与浮标（<code>1.25</code>，4.8s）</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/media/street-corner.gif" width="100%" alt="暖米白背景上的阳光街角咖啡馆 360 度平滑环绕旋转" /><br />
-      <sub><strong>阳光街角咖啡馆</strong> — 暖米白 360° 环绕（<code>1.22</code>）</sub>
+      <sub><strong>阳光街角咖啡馆</strong> — 暖米白舒缓 360° 环绕（<code>1.22</code>，12.0s）</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/media/ramen-alley.gif" width="100%" alt="深夜靛蓝背景上的深夜拉面街 360 度平滑环绕旋转" /><br />
-      <sub><strong>深夜拉面街</strong> — 深夜靛蓝 360° 环绕（<code>1.22</code>）</sub>
+      <sub><strong>深夜拉面街</strong> — 深夜靛蓝舒缓 360° 环绕（<code>1.22</code>，12.0s）</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/media/floating-windmill.gif" width="82%" alt="清透吉卜力蓝天背景上的天空风车岛动态场景：风车旋转投射移动阴影、飞艇悬浮" /><br />
+  <sub><strong>天空风车岛</strong> — 风车旋转、动态投影与悬浮飞艇（<code>1210×820</code>，9.6s 静谧循环）</sub>
+</p>
 
 ### 同源 8 方向透明精灵图
 
