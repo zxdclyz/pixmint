@@ -15,13 +15,14 @@
 <sub><a href="https://zxdclyz.github.io/pixmint/"><strong>打开在线 Playground →</strong></a> · 默认 <code>1.5×</code> 甜点密度 · 实时 360° 旋转 · 零安装即开即玩</sub>
 
 <p>
-  <img src="docs/media/sundial-plaza.gif" width="100%" alt="暖米白背景上的日晷钟楼广场 24 小时动态太阳阴影扫掠" />
+  <img src="docs/media/floating-windmill.gif" width="49%" alt="清透吉卜力蓝天背景上的天空风车岛动态场景：风车旋转投射移动阴影、飞艇悬浮" />
+  <img src="docs/media/alpine-express.gif" width="49%" alt="清透晨雾蓝天背景上的高山峡谷高架桥蒸汽列车：4 节车厢穿梭隧道与三拱高架桥" />
 </p>
 <p>
-  <img src="docs/media/game-town-drive-hero.png" width="49%" alt="103 实例阳光小镇驾驶场景纯 CPU 渲染" />
-  <img src="docs/media/game-alley-walk-hero.png" width="49%" alt="88 实例深夜灯笼小巷 RPG 步行场景纯 CPU 渲染" />
+  <img src="docs/media/game-town-drive.gif" width="49%" alt="103 实例阳光小镇驾驶纯 CPU 动态实机画面，平滑亚像素跟随镜头" />
+  <img src="docs/media/game-alley-walk.gif" width="49%" alt="88 实例深夜灯笼小巷 RPG 漫步纯 CPU 动态实机画面，关节主角与跟随镜头" />
 </p>
-<sub><strong>上：</strong>日晷钟楼广场 — 24 小时动态太阳阴影 &nbsp;·&nbsp; <strong>下：</strong>103 实例阳光小镇驾驶与 88 实例深夜灯笼小巷 RPG 漫步（严格 16:9，纯 CPU）</sub>
+<sub><strong>上：</strong>天空风车岛 &amp; 高山特快蒸汽列车（<code>D=1.5</code>，1.48 蓝天双联，约 722 KiB） &nbsp;·&nbsp; <strong>下：</strong>103 实例阳光小镇驾驶 &amp; 88 实例深夜灯笼小巷 RPG 漫步（严格 <code>16:9</code> 满屏动态跟随镜头，纯 CPU）</sub>
 
 </div>
 
@@ -56,24 +57,43 @@
 
 ---
 
-## 效果展示与同源精灵图
+## 场景画廊（9 个动态微缩场景）
+
+<sub>上方 4 个主视觉场景 + 下方 5 个画廊场景，共 9 个动态场景（另含 2 枚技术拆解 GIF 与 1 张精灵图卡，总计 12 项视觉素材），全部纯 CPU <code>D=1.5</code> 渲染，<code>0</code> 越界色、<code>0</code> 半透明。</sub>
+
+<p align="center">
+  <img src="docs/media/sundial-plaza.gif" width="100%" alt="暖米白背景上的日晷钟楼广场 24 小时动态太阳阴影延时摄影" /><br />
+  <sub><strong>日晷钟楼广场</strong> — 24 小时动态太阳阴影延时摄影（<code>1360×770</code> 暖米白底，全宽时间轴清晰可读）</sub>
+</p>
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/media/alpine-express.gif" width="100%" alt="清透晨雾蓝天背景上的高山峡谷高架桥蒸汽列车微缩景观" /><br />
-      <sub><strong>高山特快列车</strong> — 固定机位高架桥蒸汽火车（清透晨雾底）</sub>
+      <img src="docs/media/mecha-hangar.gif" width="100%" alt="1.5x 密度战术机甲机库动态场景，含 4 个运动角色" /><br />
+      <sub><strong>战术机甲机库</strong> — 4 个运动角色（<code>1.25</code>）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/media/mecha-hangar.gif" width="100%" alt="1.5x 密度战术机甲机库动态场景" /><br />
-      <sub><strong>战术机甲机库</strong> — 暗色科幻动态微缩场景</sub>
+      <img src="docs/media/lighthouse-cove.gif" width="100%" alt="海崖灯塔湾动态场景，清透晨曦海天与随浪起伏的渔船和浮标" /><br />
+      <sub><strong>海崖灯塔湾</strong> — 随浪起伏的渔船与浮标（<code>1.25</code>）</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/media/street-corner.gif" width="100%" alt="暖米白背景上的阳光街角咖啡馆 360 度平滑环绕旋转" /><br />
+      <sub><strong>阳光街角咖啡馆</strong> — 暖米白 360° 环绕（<code>1.22</code>）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/media/ramen-alley.gif" width="100%" alt="深夜靛蓝背景上的深夜拉面街 360 度平滑环绕旋转" /><br />
+      <sub><strong>深夜拉面街</strong> — 深夜靛蓝 360° 环绕（<code>1.22</code>）</sub>
     </td>
   </tr>
 </table>
 
+### 同源 8 方向透明精灵图
+
 <p align="center">
   <img src="docs/media/sprite-sheet-8dir.png" width="100%" alt="浅色建筑棋盘格底板上的 8 方向 4x 透明精灵图展示" /><br />
-  <sub><strong>同源 8 方向透明精灵图</strong> — 从同一份编译后的 <code>SurfaceMeshIR</code> 直接导出比特级精确的 <code>1× / 4×</code> 透明 8 方向 PNG 与 pivot JSON（<code>0</code> 半透明、<code>0</code> 越界色）。</sub>
+  <sub>从同一份编译后的 <code>SurfaceMeshIR</code> 直接导出比特级精确的 <code>1× / 4×</code> 透明 8 方向 PNG 与 pivot JSON（<code>9.1 KiB</code> PNG-8，<code>0</code> 半透明、<code>0</code> 越界色）。</sub>
 </p>
 
 ---
@@ -166,7 +186,7 @@ pixmint/
 │   └── cli/         # @pixmint/cli  — list / audit / export-sprite / bake / preview
 ├── apps/
 │   └── playground/  # 中英双语静态预览页（直接加载预烘焙 .pmesh.gz）
-├── scenes/          # 入门示例 + 7 个旗舰场景（street-corner、ramen-alley、mecha-hangar 等）
+├── scenes/          # 入门示例 + 7 个内置场景（street-corner、ramen-alley、mecha-hangar 等）
 ├── skill/           # 通用 Coding Agent Skill（SKILL.md + API 速查）
 ├── tests/           # 6 件石膏校准卡、区间证明、.pmesh.gz 比特一致、精灵纯度测试
 └── docs/            # 架构原理、像素标准、建模指南与基准测试说明

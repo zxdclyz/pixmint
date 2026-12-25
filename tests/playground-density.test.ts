@@ -16,10 +16,14 @@ import {
   type SurfaceMeshIR,
 } from '../packages/core/src';
 import {
+  DEFAULT_ANIM_CYCLE_SECONDS,
   PLAYGROUND_GROUND_Z,
   PLAYGROUND_SCENE_CAMERA_DEG,
+  SUNDIAL_ANIM_CYCLE_SECONDS,
+  animCycleSecondsForWork,
   applyGroundAnchoredDensity,
   computeEffectiveCssScale,
+  computeStablePlaygroundOrigin,
   formatSunClockLabel,
   resolvePlaygroundCamera,
   scaleFramingVolume,
@@ -27,8 +31,9 @@ import {
 import type { PlaygroundManifest } from '../apps/playground/scripts/bake-static';
 import { applyShowcaseOrbit, meshLocalAabb, patchFramingVol, type ShowcaseInstanceBase } from '../scenes/scene-kit';
 import { buildStreetCornerScene } from '../scenes/street-corner/index';
+import { buildSundialPlazaScene, evaluateSunState } from '../scenes/sundial-plaza/index';
 
-interface LoadedStreetCorner {
+interface LoadedShowcaseScene {
   prepared: PreparedMeshScene;
   bases: ShowcaseInstanceBase[];
   bgHex: string;
@@ -36,12 +41,20 @@ interface LoadedStreetCorner {
   baseHeight: number;
 }
 
-async function loadStreetCorner(): Promise<LoadedStreetCorner> {
+async function loadManifestScene(
+  sceneId: string,
+  fallback: () => {
+    prepared: PreparedMeshScene;
+    bases: ShowcaseInstanceBase[];
+    defaultWidth: number;
+    defaultHeight: number;
+  },
+): Promise<LoadedShowcaseScene> {
   const meshDir = resolve(process.cwd(), 'apps/playground/public/meshes');
   const manifestPath = resolve(meshDir, 'manifest.json');
   if (existsSync(manifestPath)) {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
-    const entry = manifest.scenes.find((s) => s.id === 'street-corner');
+    const entry = manifest.scenes.find((s) => s.id === sceneId);
     if (entry) {
       const cache = new Map<string, SurfaceMeshIR>();
       for (const p of entry.placements) {
@@ -78,7 +91,7 @@ async function loadStreetCorner(): Promise<LoadedStreetCorner> {
       };
     }
   }
-  const built = buildStreetCornerScene();
+  const built = fallback();
   return {
     prepared: built.prepared,
     bases: built.bases,
@@ -87,6 +100,12 @@ async function loadStreetCorner(): Promise<LoadedStreetCorner> {
     baseHeight: built.defaultHeight,
   };
 }
+
+const loadStreetCorner = (): Promise<LoadedShowcaseScene> =>
+  loadManifestScene('street-corner', buildStreetCornerScene);
+
+const loadSundialPlaza = (): Promise<LoadedShowcaseScene> =>
+  loadManifestScene('sundial-plaza', buildSundialPlazaScene);
 
 interface BBox {
   minX: number;
@@ -169,15 +188,24 @@ function auditFrame(rgba: Uint8ClampedArray, sceneColors: Uint32Array): { semiAl
 }
 
 describe('playground isotropic density & camera helpers', () => {
-  it('selects orthoCamera(44) for 2.5D scenes and DEFAULT_CAMERA for props/sprites', () => {
+  it('selects orthoCamera(44) for 2.5D scenes in both scene and sprite modes and DEFAULT_CAMERA for props', () => {
     const sceneCam = resolvePlaygroundCamera('scene', 'scene');
+    const spriteSceneCam = resolvePlaygroundCamera('sprite', 'scene');
     const expected = orthoCamera(PLAYGROUND_SCENE_CAMERA_DEG);
     expect(sceneCam).toEqual(expected);
+    expect(spriteSceneCam).toEqual(expected);
     expect(Math.hypot(sceneCam.squash, sceneCam.lift)).toBeCloseTo(1, 6);
 
     expect(resolvePlaygroundCamera('scene', 'prop')).toEqual(DEFAULT_CAMERA);
-    expect(resolvePlaygroundCamera('sprite', 'scene')).toEqual(DEFAULT_CAMERA);
     expect(resolvePlaygroundCamera('sprite', 'prop')).toEqual(DEFAULT_CAMERA);
+  });
+
+  it('uses a calmer 24s sun-sweep cycle for sundial-plaza and 6s default for other animated works', () => {
+    expect(SUNDIAL_ANIM_CYCLE_SECONDS).toBe(24);
+    expect(DEFAULT_ANIM_CYCLE_SECONDS).toBe(6);
+    expect(animCycleSecondsForWork('sundial-plaza')).toBe(24);
+    expect(animCycleSecondsForWork('mecha-hangar')).toBe(6);
+    expect(animCycleSecondsForWork(undefined)).toBe(6);
   });
 
   it('maps sunSlider clock piecewise-linearly with exact 07:00 / 12:00 / 18:00', () => {
@@ -323,5 +351,141 @@ describe('playground isotropic density & camera helpers', () => {
       },
     });
     expect(Buffer.compare(Buffer.from(repeat.rgba), Buffer.from(r15.rgba))).toBe(0);
+  }, 60_000);
+
+  it('keeps sundial-plaza origin and building geometry locked (0px shift) across dawn/mid-morning/noon while shadows move', async () => {
+    const scene = await loadSundialPlaza();
+    const D = 1.5;
+    const w = Math.max(32, Math.round(scene.baseWidth * D));
+    const h = Math.max(32, Math.round(scene.baseHeight * D));
+    const cam = resolvePlaygroundCamera('scene', 'scene');
+    const firstPal = scene.bases[0]!.mesh.palette;
+    const bgPacked = hexToRgba(scene.bgHex) >>> 0;
+    const gsPacked = (firstPal.colors[firstPal.groundShadowIndex] ?? 0x131724ff) >>> 0;
+
+    const phases = [0, 0.12, 0.25];
+    const samples: Array<{
+      origin: { originX: number; originY: number };
+      objBox: BBox;
+      shadowBox: BBox;
+    }> = [];
+
+    for (const phase of phases) {
+      applyShowcaseOrbit(scene.prepared, scene.bases, 0, 0);
+      applyGroundAnchoredDensity(scene.prepared.scene.instances, D);
+      const framingVol = scaleFramingVolume(scene.prepared.framingVol, D);
+      const origin = computeStablePlaygroundOrigin(framingVol, w, h, cam);
+      const lightDir = evaluateSunState(phase).lightDir;
+
+      const frame = renderPreparedSceneCPU(scene.prepared, {
+        width: w,
+        height: h,
+        originX: origin.originX,
+        originY: origin.originY,
+        camera: cam,
+        lightDir,
+        style: {
+          opaqueBackground: true,
+          virtualGroundShadow: true,
+          outlines: true,
+          sun: 'bvh',
+          ao: true,
+          backgroundHex: scene.bgHex,
+        },
+      });
+
+      const instBuf = frame.instanceBuf;
+      const objBox = measureMaskBBox(
+        w,
+        h,
+        (pix, packed) => instBuf[pix]! !== 0 && packed !== bgPacked,
+        frame.rgba,
+      );
+      const shadowBox = measureMaskBBox(
+        w,
+        h,
+        (pix, packed) => instBuf[pix]! === 0 && packed === gsPacked,
+        frame.rgba,
+      );
+      expect(objBox.count).toBeGreaterThan(0);
+      expect(shadowBox.count).toBeGreaterThan(0);
+      samples.push({ origin, objBox, shadowBox });
+    }
+
+    const base = samples[0]!;
+    for (const s of samples.slice(1)) {
+      expect(s.origin).toEqual(base.origin);
+      expect(s.objBox.minX).toBe(base.objBox.minX);
+      expect(s.objBox.minY).toBe(base.objBox.minY);
+      expect(s.objBox.maxX).toBe(base.objBox.maxX);
+      expect(s.objBox.maxY).toBe(base.objBox.maxY);
+    }
+
+    // Shadows must actually move across dawn -> mid-morning -> noon.
+    const shadowMoved = samples.some(
+      (s) =>
+        s.shadowBox.minX !== base.shadowBox.minX ||
+        s.shadowBox.maxX !== base.shadowBox.maxX ||
+        s.shadowBox.minY !== base.shadowBox.minY ||
+        s.shadowBox.maxY !== base.shadowBox.maxY,
+    );
+    expect(shadowMoved).toBe(true);
+  }, 60_000);
+
+  it('keeps street-corner geometry identical (0px stretch/shift) between scene and sprite modes at D=1.5', async () => {
+    const scene = await loadStreetCorner();
+    const D = 1.5;
+    const w = Math.max(32, Math.round(scene.baseWidth * D));
+    const h = Math.max(32, Math.round(scene.baseHeight * D));
+    const bgPacked = hexToRgba(scene.bgHex) >>> 0;
+
+    const renderMode = (m: 'scene' | 'sprite') => {
+      const isSprite = m === 'sprite';
+      const cam = resolvePlaygroundCamera(m, 'scene');
+      applyShowcaseOrbit(scene.prepared, scene.bases, 35, 0);
+      applyGroundAnchoredDensity(scene.prepared.scene.instances, D);
+      const framingVol = scaleFramingVolume(scene.prepared.framingVol, D);
+      const origin = computeStablePlaygroundOrigin(framingVol, w, h, cam);
+
+      const frame = renderPreparedSceneCPU(scene.prepared, {
+        width: w,
+        height: h,
+        originX: origin.originX,
+        originY: origin.originY,
+        camera: cam,
+        lightDir: DEFAULT_LIGHT_DIR,
+        style: {
+          opaqueBackground: !isSprite,
+          virtualGroundShadow: !isSprite,
+          outlines: true,
+          sun: 'bvh',
+          ao: true,
+          backgroundHex: scene.bgHex,
+        },
+      });
+      const audit = auditFrame(frame.rgba, frame.sceneColors);
+      expect(audit.semiAlpha).toBe(0);
+      expect(audit.offPalette).toBe(0);
+
+      const instBuf = frame.instanceBuf;
+      const objBox = measureMaskBBox(
+        w,
+        h,
+        (pix, packed) => instBuf[pix]! !== 0 && packed !== bgPacked,
+        frame.rgba,
+      );
+      return { origin, objBox };
+    };
+
+    const sceneRes = renderMode('scene');
+    const spriteRes = renderMode('sprite');
+
+    expect(spriteRes.origin).toEqual(sceneRes.origin);
+    expect(spriteRes.objBox.width).toBe(sceneRes.objBox.width);
+    expect(spriteRes.objBox.height).toBe(sceneRes.objBox.height);
+    expect(spriteRes.objBox.minX).toBe(sceneRes.objBox.minX);
+    expect(spriteRes.objBox.minY).toBe(sceneRes.objBox.minY);
+    expect(spriteRes.objBox.maxX).toBe(sceneRes.objBox.maxX);
+    expect(spriteRes.objBox.maxY).toBe(sceneRes.objBox.maxY);
   }, 60_000);
 });

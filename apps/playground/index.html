@@ -369,6 +369,7 @@
         border-radius: 999px;
         font-size: 11.5px;
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
         color: var(--muted);
         border: 1px solid var(--border);
         background: var(--glass);
@@ -560,7 +561,8 @@
         margin: 0;
       }
       .sun-readout {
-        min-width: 35px;
+        width: 44px;
+        flex-shrink: 0;
         text-align: center;
         font-size: 11.5px;
         font-weight: 600;

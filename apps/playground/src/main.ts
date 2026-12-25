@@ -35,7 +35,11 @@ import {
   patchFramingVol,
   type ShowcaseInstanceBase,
 } from '../../../scenes/scene-kit';
-import { evaluateSunState, sunDirectionFromAngles } from '../../../scenes/sundial-plaza/index';
+import {
+  SUNDIAL_HERO_PHASE,
+  evaluateSunState,
+  sunDirectionFromAngles,
+} from '../../../scenes/sundial-plaza/index';
 import type { ManifestSceneEntry, PlaygroundManifest } from '../scripts/bake-static';
 import { I18N, type Lang } from './i18n';
 
@@ -79,10 +83,34 @@ const LIGHT_DAY_BG = '#ebe6dc';
 const LIGHT_DAY_SHADOW = '#c2bdb2';
 const NIGHT_SCENES = new Set<string>(['ramen-alley', 'mecha-hangar']);
 
-export function resolvePlaygroundCamera(mode: 'scene' | 'sprite', kind: WorkKind): CameraSpec {
-  return mode === 'scene' && kind === 'scene'
-    ? orthoCamera(PLAYGROUND_SCENE_CAMERA_DEG)
-    : DEFAULT_CAMERA;
+/** Default living-animation loop duration (seconds) for showcase scenes. */
+export const DEFAULT_ANIM_CYCLE_SECONDS = 6.0;
+/** Calmer timelapse loop duration (seconds) for the full-day sun sweep in `sundial-plaza`. */
+export const SUNDIAL_ANIM_CYCLE_SECONDS = 24.0;
+
+export function animCycleSecondsForWork(id?: string): number {
+  return id === 'sundial-plaza' ? SUNDIAL_ANIM_CYCLE_SECONDS : DEFAULT_ANIM_CYCLE_SECONDS;
+}
+
+export function resolvePlaygroundCamera(_mode: 'scene' | 'sprite', kind: WorkKind): CameraSpec {
+  return kind === 'scene' ? orthoCamera(PLAYGROUND_SCENE_CAMERA_DEG) : DEFAULT_CAMERA;
+}
+
+/**
+ * Anchor framing to the neutral default light direction with ground shadow reserved
+ * so toggling shadows, switching to Sprite Sheet mode, or animating the sun never
+ * shifts the rendered building origin.
+ */
+export function computeStablePlaygroundOrigin(
+  framingVol: PreparedMeshScene['framingVol'],
+  width: number,
+  height: number,
+  cam: CameraSpec,
+): { originX: number; originY: number } {
+  return computeDefaultOrigin(framingVol, width, height, cam, {
+    includeShadow: true,
+    lightDir: DEFAULT_LIGHT_DIR,
+  });
 }
 
 /**
@@ -657,7 +685,7 @@ async function loadWork(item: WorkItem): Promise<void> {
 
     currentWork = loaded;
     workspace = null;
-    animPhase = 0;
+    animPhase = loaded.id === 'sundial-plaza' ? SUNDIAL_HERO_PHASE : 0;
 
     if (loaded.kind === 'scene' && loaded.animated) {
       yawDeg = 0;
@@ -686,7 +714,7 @@ function activeLightDir(): Vec3 {
     const azDeg = -115 + 200 * customSunU;
     return sunDirectionFromAngles(elevDeg, azDeg);
   }
-  if (currentWork?.id === 'sundial-plaza' && animate) {
+  if (currentWork?.id === 'sundial-plaza') {
     const st = evaluateSunState(animPhase);
     setSunReadout(st.timeLabel, String(st.u.toFixed(2)));
     return st.lightDir;
@@ -777,10 +805,7 @@ function renderFrame(): void {
   applyGroundAnchoredDensity(prepared.scene.instances, density);
 
   const framingVol = scaleFramingVolume(prepared.framingVol, density);
-  const origin = computeDefaultOrigin(framingVol, w, h, cam, {
-    includeShadow: !isSprite && groundShadow,
-    lightDir,
-  });
+  const origin = computeStablePlaygroundOrigin(framingVol, w, h, cam);
 
   const t0 = performance.now();
   const frame = renderPreparedSceneCPU(
@@ -888,7 +913,7 @@ function tick(ts: number): void {
     dirty = true;
   }
   if (currentWork?.animated && animate) {
-    animPhase = (animPhase + dt / 6.0) % 1;
+    animPhase = (animPhase + dt / animCycleSecondsForWork(currentWork.id)) % 1;
     dirty = true;
   }
   if (dirty) renderFrame();
@@ -1040,7 +1065,9 @@ async function init(): Promise<void> {
   document.querySelectorAll<HTMLButtonElement>('.sun-reset').forEach((btn) => {
     btn.addEventListener('click', () => {
       customSunU = null;
-      setSunReadout('DEF', '0.5');
+      if (currentWork?.id !== 'sundial-plaza') {
+        setSunReadout('DEF', '0.5');
+      }
       renderFrame();
     });
   });

@@ -15,13 +15,14 @@
 <sub><a href="https://zxdclyz.github.io/pixmint/"><strong>Open Live Playground →</strong></a> · Default <code>1.5×</code> Sweet Spot · Live 360° Orbit · Zero Install</sub>
 
 <p>
-  <img src="docs/media/sundial-plaza.gif" width="100%" alt="Sundial belltower plaza 24-hour dynamic sun shadow sweep on warm cream backdrop" />
+  <img src="docs/media/floating-windmill.gif" width="49%" alt="Skybound Windmill Isle diorama with spinning sails, moving shadows, and hovering airship on bright Ghibli sky" />
+  <img src="docs/media/alpine-express.gif" width="49%" alt="Alpine Viaduct Steam Express 4-car steam train crossing a 3-arch viaduct on crisp morning sky" />
 </p>
 <p>
-  <img src="docs/media/game-town-drive-hero.png" width="49%" alt="103-instance sunlit cozy town driving scene rendered on pure CPU" />
-  <img src="docs/media/game-alley-walk-hero.png" width="49%" alt="88-instance midnight lantern alley RPG walk scene rendered on pure CPU" />
+  <img src="docs/media/game-town-drive.gif" width="49%" alt="103-instance sunlit town driving gameplay with smooth sub-pixel follow camera rendered on pure CPU" />
+  <img src="docs/media/game-alley-walk.gif" width="49%" alt="88-instance midnight lantern alley RPG walk with articulated hero and follow camera rendered on pure CPU" />
 </p>
-<sub><strong>Top:</strong> Sundial Belltower Plaza — 24h dynamic sun shadows &nbsp;·&nbsp; <strong>Bottom:</strong> 103-instance sunlit town drive &amp; 88-instance midnight lantern alley RPG walk (exact 16:9, pure CPU)</sub>
+<sub><strong>Top:</strong> Skybound Windmill Isle &amp; Alpine Viaduct Steam Express (<code>D=1.5</code>, 1.48 sky pair, ~722 KiB) &nbsp;·&nbsp; <strong>Bottom:</strong> 103-instance Sunlit Town Drive &amp; 88-instance Midnight Lantern Alley RPG Walk (exact <code>16:9</code> full-bleed moving follow-cam, pure CPU)</sub>
 
 </div>
 
@@ -56,24 +57,43 @@ Most 3D-to-pixel-art tools fall into two traps:
 
 ---
 
-## Showcase Gallery & Same-Source Sprites
+## Showcase Gallery (9 Living Scenes)
+
+<sub>4 hero scenes above + 5 scenes below — 9 living scenes (plus 2 tech-wipe GIFs &amp; 1 sprite card = 12 visuals total), all rendered on pure CPU at <code>D=1.5</code> with <code>0</code> off-palette colors and <code>0</code> semi-alpha pixels.</sub>
+
+<p align="center">
+  <img src="docs/media/sundial-plaza.gif" width="100%" alt="Sundial Belltower Plaza 24-hour dynamic sun shadow time-lapse on warm cream backdrop" /><br />
+  <sub><strong>Sundial Belltower Plaza</strong> — 24h dynamic sun shadow time-lapse on warm cream (<code>1360×770</code>, full-width HUD timeline)</sub>
+</p>
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/media/alpine-express.gif" width="100%" alt="Alpine express viaduct steam train fixed-camera diorama on crisp morning sky backdrop" /><br />
-      <sub><strong>Alpine Express</strong> — Fixed-camera viaduct steam train (light morning sky)</sub>
+      <img src="docs/media/mecha-hangar.gif" width="100%" alt="Tactical Mecha Hangar animated diorama with 4 moving actors at 1.5x density" /><br />
+      <sub><strong>Tactical Mecha Hangar</strong> — 4 moving actors (<code>1.25</code>)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/media/mecha-hangar.gif" width="100%" alt="Tactical mecha hangar animated diorama at 1.5x density" /><br />
-      <sub><strong>Tactical Mecha Hangar</strong> — Animated sci-fi diorama (dark hangar)</sub>
+      <img src="docs/media/lighthouse-cove.gif" width="100%" alt="Cliffside Lighthouse Cove diorama with bobbing trawler and buoy on bright coastal morning sky" /><br />
+      <sub><strong>Cliffside Lighthouse Cove</strong> — Bobbing trawler &amp; buoy (<code>1.25</code>)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/media/street-corner.gif" width="100%" alt="Sunlit Corner Café 360-degree smooth orbit on warm editorial cream" /><br />
+      <sub><strong>Sunlit Corner Café</strong> — 360° orbit, warm cream (<code>1.22</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/media/ramen-alley.gif" width="100%" alt="Midnight Ramen Alley 360-degree smooth orbit on midnight indigo backdrop" /><br />
+      <sub><strong>Midnight Ramen Alley</strong> — 360° orbit, midnight indigo (<code>1.22</code>)</sub>
     </td>
   </tr>
 </table>
 
+### Same-Source 8-Direction Transparent Sprites
+
 <p align="center">
   <img src="docs/media/sprite-sheet-8dir.png" width="100%" alt="8-direction 4x transparent sprite sheet showcase on light architectural checkerboard" /><br />
-  <sub><strong>Same-Source 8-Direction Transparent Sprites</strong> — Bit-exact <code>1× / 4×</code> PNG strips + pivot JSON exported from the exact same compiled <code>SurfaceMeshIR</code> (<code>0</code> semi-alpha, <code>0</code> off-palette).</sub>
+  <sub>Bit-exact <code>1× / 4×</code> transparent PNG strips + pivot JSON exported from the exact same compiled <code>SurfaceMeshIR</code> (<code>9.1 KiB</code> PNG-8, <code>0</code> semi-alpha, <code>0</code> off-palette).</sub>
 </p>
 
 ---
@@ -166,7 +186,7 @@ pixmint/
 │   └── cli/         # @pixmint/cli  — list / audit / export-sprite / bake / preview
 ├── apps/
 │   └── playground/  # Bilingual static web viewer loading pre-baked .pmesh.gz meshes
-├── scenes/          # Starter props + 7 flagship scenes (street-corner, ramen-alley, mecha-hangar, ...)
+├── scenes/          # Starter props + 7 built-in scenes (street-corner, ramen-alley, mecha-hangar, ...)
 ├── skill/           # Universal Coding Agent Skill (SKILL.md + SDF cheat sheet)
 ├── tests/           # Calibration card, interval prover, .pmesh.gz parity, sprite purity
 └── docs/            # Deep dives: architecture, standards, authoring, benchmarking
