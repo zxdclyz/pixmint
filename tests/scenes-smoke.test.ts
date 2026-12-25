@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_CAMERA,
   DEFAULT_LIGHT_DIR,
@@ -8,6 +8,8 @@ import {
 import { BUILTIN_SCENES } from '../scenes/registry';
 
 describe('flagship scenes smoke test', () => {
+  afterEach(() => new Promise((resolve) => setTimeout(resolve, 10)));
+
   for (const entry of BUILTIN_SCENES) {
     it(`${entry.id}: watertight topology, branch-true normals, 0 off-palette & 0 semi-alpha`, () => {
       const built = entry.build();

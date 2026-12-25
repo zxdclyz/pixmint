@@ -6,21 +6,22 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
+[![Live Playground](https://img.shields.io/badge/Live%20Playground-Try%20It%20Now-f59e0b?style=for-the-badge)](https://zxdclyz.github.io/pixmint/)
+
 [![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-1f2436?style=flat-square)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/runtime%20deps-0-16a34a?style=flat-square)](#architecture)
 [![Zero WebGL](https://img.shields.io/badge/WebGL-none%20(pure%20CPU)-2563eb?style=flat-square)](#architecture)
 
-<p>
-  <img src="docs/media/density-wipe.gif" width="49%" alt="Same SDF model switched live between 1.0x, 1.5x, and 2.0x pixel density with zero recompile" />
-  <img src="docs/media/sundial-plaza.gif" width="49%" alt="Sundial plaza 24h dynamic sun shadow sweep" />
-</p>
-<p>
-  <img src="docs/media/street-corner-orbit.gif" width="32%" alt="Sunlit corner cafe 360 orbit" />
-  <img src="docs/media/ramen-alley-orbit.gif" width="32%" alt="Midnight ramen alley 360 orbit" />
-  <img src="docs/media/mecha-hangar.gif" width="32%" alt="Tactical mecha hangar animated diorama" />
-</p>
+<sub><a href="https://zxdclyz.github.io/pixmint/"><strong>Open Live Playground →</strong></a> · Default <code>1.5×</code> Sweet Spot · Live 360° Orbit · Zero Install</sub>
 
-<img src="docs/media/game-town-drive-hero.png" width="100%" alt="103-instance cozy town driving scene rendered on pure CPU" />
+<p>
+  <img src="docs/media/sundial-plaza.gif" width="100%" alt="Sundial belltower plaza 24-hour dynamic sun shadow sweep on warm cream backdrop" />
+</p>
+<p>
+  <img src="docs/media/game-town-drive-hero.png" width="49%" alt="103-instance sunlit cozy town driving scene rendered on pure CPU" />
+  <img src="docs/media/game-alley-walk-hero.png" width="49%" alt="88-instance midnight lantern alley RPG walk scene rendered on pure CPU" />
+</p>
+<sub><strong>Top:</strong> Sundial Belltower Plaza — 24h dynamic sun shadows &nbsp;·&nbsp; <strong>Bottom:</strong> 103-instance sunlit town drive &amp; 88-instance midnight lantern alley RPG walk (exact 16:9, pure CPU)</sub>
 
 </div>
 
@@ -38,6 +39,42 @@ Most 3D-to-pixel-art tools fall into two traps:
 2. **One Model, Any Pixel Density** — Switch live between `1.0× Retro`, `1.5× Sweet Spot`, and `2.0× HD` with **zero recompile**.
 3. **Same-Source Game Assets** — Render 100+ instance 2.5D scenes in pure CPU **or** export bit-exact **`1× / 4×` transparent 8-direction Sprite Sheets + pivot JSON** from the exact same compiled mesh.
 4. **Built for Code & AI Agents** — Parametric `sdf.*` primitives, rigid `mate` sockets, automated topology/purity audits, and a universal [`skill/SKILL.md`](skill/SKILL.md).
+
+### Under the Hood — 4-Layer Pipeline (Day & Night)
+
+<p align="center">
+  <img src="docs/media/pipeline-wipe.gif" width="100%" alt="4-layer Pixmint rendering pipeline diptych across sunlit Day and lantern-lit Night scenes" /><br />
+  <sub><strong>Analytic 3D Normals → Flat Palette → Real-Time BVH Shadows &amp; AO → 1px Selective Outlines</strong></sub>
+</p>
+
+### One Model, Any Pixel Density (Macro Close-Up)
+
+<p align="center">
+  <img src="docs/media/density-macro.gif" width="100%" alt="Tight macro close-up comparing 1.0x, 1.5x, and 2.0x pixel density on the exact same SDF café and retro car with zero recompile" /><br />
+  <sub>Same compiled SDF café &amp; retro car viewed live at <code>1.0×</code> (12× zoom), <code>1.5×</code> (8× zoom), and <code>2.0×</code> (6× zoom) — pixel-locked at <code>12.0</code> screen px/unit, <strong>zero recompile</strong>.</sub>
+</p>
+
+---
+
+## Showcase Gallery & Same-Source Sprites
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/media/alpine-express.gif" width="100%" alt="Alpine express viaduct steam train fixed-camera diorama on crisp morning sky backdrop" /><br />
+      <sub><strong>Alpine Express</strong> — Fixed-camera viaduct steam train (light morning sky)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/media/mecha-hangar.gif" width="100%" alt="Tactical mecha hangar animated diorama at 1.5x density" /><br />
+      <sub><strong>Tactical Mecha Hangar</strong> — Animated sci-fi diorama (dark hangar)</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/media/sprite-sheet-8dir.png" width="100%" alt="8-direction 4x transparent sprite sheet showcase on light architectural checkerboard" /><br />
+  <sub><strong>Same-Source 8-Direction Transparent Sprites</strong> — Bit-exact <code>1× / 4×</code> PNG strips + pivot JSON exported from the exact same compiled <code>SurfaceMeshIR</code> (<code>0</code> semi-alpha, <code>0</code> off-palette).</sub>
+</p>
 
 ---
 
@@ -58,6 +95,8 @@ Most 3D-to-pixel-art tools fall into two traps:
 
 ## Quick Start
 
+Try it immediately in the browser with zero install via the **[Live Playground](https://zxdclyz.github.io/pixmint/)**, or run locally:
+
 ```bash
 npm install
 npm test
@@ -65,7 +104,7 @@ npm test
 
 ### 1. Bake & Launch the Static Playground
 
-The Playground serves **pre-baked `.pmesh.gz` meshes** so scenes open instantly in any browser with zero client-side cold compile—while still offering live 360° orbit, live `1.0×/1.5×/2.0×` density switching, dynamic sun sweeping, and sprite export.
+The Playground serves **pre-baked `.pmesh.gz` meshes** so scenes open instantly in any browser with zero client-side cold compile—while still offering live 360° orbit, live `1.0× / 1.5× / 2.0×` density switching (defaulting to the `1.5×` sweet spot), dynamic sun sweeping, and sprite export.
 
 ```bash
 npm run bake:playground
@@ -118,7 +157,7 @@ export function buildAsset() {
 
 ---
 
-## Architecture & Repository Layout
+## Architecture
 
 ```text
 pixmint/

@@ -13,12 +13,15 @@ import {
   decodePmeshGzip,
   encodePng,
   exportTransparentSpriteStrip8,
+  orthoCamera,
   prepareScene,
   recommendFrameSize,
   renderPreparedSceneCPU,
   upscaleNearestRgba,
+  type CameraSpec,
   type FrameWorkspace,
   type PreparedMeshScene,
+  type RigidTransform,
   type SurfaceMeshIR,
   type Vec3,
 } from '../../../packages/core/src';
@@ -37,6 +40,8 @@ import type { ManifestSceneEntry, PlaygroundManifest } from '../scripts/bake-sta
 import { I18N, type Lang } from './i18n';
 
 type WorkKind = 'scene' | 'prop';
+type Theme = 'dark' | 'light';
+type ZoomMode = 'auto' | 1 | 2 | 3 | 4;
 
 interface WorkItem {
   id: string;
@@ -52,10 +57,10 @@ interface LoadedWork {
   animated: boolean;
   source: 'baked' | 'live';
   loadMs: number;
-  prepared: PreparedMeshScene;
+  preparedByTheme: Partial<Record<Theme, PreparedMeshScene>>;
   bases: ShowcaseInstanceBase[] | null;
   singleMesh: SurfaceMeshIR | null;
-  bgHex: string;
+  darkBgHex: string;
   baseWidth: number;
   baseHeight: number;
   paletteColorCount: number;
@@ -65,7 +70,93 @@ interface LoadedWork {
 const DEFAULT_YAW = 35;
 const DEFAULT_PITCH = 0;
 
+/** Virtual ground contact plane used by the CPU rasterizer. */
+export const PLAYGROUND_GROUND_Z = -0.5;
+/** Golden bird's-eye elevation for 2.5D diorama scenes (strictly isotropic k = 1). */
+export const PLAYGROUND_SCENE_CAMERA_DEG = 44;
+
+const LIGHT_DAY_BG = '#ebe6dc';
+const LIGHT_DAY_SHADOW = '#c2bdb2';
+const NIGHT_SCENES = new Set<string>(['ramen-alley', 'mecha-hangar']);
+
+export function resolvePlaygroundCamera(mode: 'scene' | 'sprite', kind: WorkKind): CameraSpec {
+  return mode === 'scene' && kind === 'scene'
+    ? orthoCamera(PLAYGROUND_SCENE_CAMERA_DEG)
+    : DEFAULT_CAMERA;
+}
+
+/**
+ * Scale every instance's position & uniform scale isotropically around `groundZ`
+ * so ground contact and shadow attachment remain exact at 1.0× / 1.5× / 2.0× density.
+ * Callers must reset instance transforms from rest/animated poses before calling.
+ */
+export function applyGroundAnchoredDensity(
+  instances: readonly { transform?: RigidTransform }[],
+  density: number,
+  groundZ = PLAYGROUND_GROUND_Z,
+): void {
+  if (density === 1) return;
+  for (const inst of instances) {
+    const t = inst.transform ?? {};
+    const p = t.pos ?? [0, 0, 0];
+    (inst as { transform: RigidTransform }).transform = {
+      ...t,
+      pos: [p[0] * density, p[1] * density, groundZ + (p[2] - groundZ) * density],
+      scale: (t.scale ?? 1) * density,
+    };
+  }
+}
+
+export function scaleFramingVolume(
+  vol: PreparedMeshScene['framingVol'],
+  density: number,
+): PreparedMeshScene['framingVol'] {
+  if (density === 1) return vol;
+  return {
+    w: vol.w * density,
+    l: vol.l * density,
+    h: vol.h * density,
+    rotationCenter: [vol.rotationCenter[0] * density, vol.rotationCenter[1] * density],
+  };
+}
+
+/** Piecewise-linear solar clock: 0.0 -> 07:00, 0.5 -> 12:00, 1.0 -> 18:00. */
+export function formatSunClockLabel(u: number): string {
+  const clamped = Math.max(0, Math.min(1, u));
+  const hour = clamped <= 0.5 ? 7.0 + 10.0 * clamped : 12.0 + 12.0 * (clamped - 0.5);
+  const hh = Math.floor(hour);
+  const mm = Math.min(59, Math.round((hour - hh) * 60));
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+export function computeEffectiveCssScale(zoom: number, density: number): number {
+  return Math.max(1, Math.round((zoom * 1.5) / density));
+}
+
+/** Largest crisp integer scale fitting inside `availW × availH` (at least 1). */
+export function computeAutoFitScale(frameW: number, frameH: number, availW: number, availH: number): number {
+  if (frameW <= 0 || frameH <= 0 || availW <= 0 || availH <= 0) return 1;
+  return Math.max(1, Math.floor(Math.min(availW / frameW, availH / frameH)));
+}
+
+export function isDaytimeWork(kind: WorkKind, id: string): boolean {
+  return kind === 'prop' || !NIGHT_SCENES.has(id);
+}
+
+export function resolveThemeBackdrop(
+  theme: Theme,
+  kind: WorkKind,
+  id: string,
+  darkBgHex: string,
+): { bgHex: string; groundShadowHex?: string } {
+  if (theme === 'light' && isDaytimeWork(kind, id)) {
+    return { bgHex: LIGHT_DAY_BG, groundShadowHex: LIGHT_DAY_SHADOW };
+  }
+  return { bgHex: darkBgHex };
+}
+
 let lang: Lang = 'en';
+let theme: Theme = 'dark';
 let manifest: PlaygroundManifest | null = null;
 const meshCache = new Map<string, SurfaceMeshIR>();
 
@@ -73,8 +164,9 @@ let workItems: WorkItem[] = [];
 let currentWork: LoadedWork | null = null;
 let workspace: FrameWorkspace | null = null;
 let mode: 'scene' | 'sprite' = 'scene';
-let density = 1;
-let zoom = 3;
+let density = 1.5;
+let zoomMode: ZoomMode = 'auto';
+let lastCssScale = 1;
 let yawDeg = DEFAULT_YAW;
 let pitchDeg = DEFAULT_PITCH;
 let autoOrbit = false;
@@ -82,71 +174,202 @@ let animate = true;
 let customSunU: number | null = null;
 let outlines = true;
 let groundShadow = true;
+let insetVisible = true;
+let hintDismissed = false;
 let animPhase = 0;
 let lastFrameTs = 0;
 let rafId: number | null = null;
 let fpsAccum = 0;
 let fpsCount = 0;
 let lastCpuMs = 0;
+
+// Gesture tracking
+const activePointers = new Map<number, { x: number; y: number }>();
 let dragging = false;
 let dragStartX = 0;
 let dragStartY = 0;
 let dragYaw0 = 0;
 let dragPitch0 = 0;
+let pinchStartDist = 0;
+let pinchStartScale = 1;
+let lastTapTs = 0;
+let sheetDragStartY: number | null = null;
+let sheetDragDeltaY = 0;
 
-// DOM refs
+// DOM refs (bound in init() so pure helpers can be imported in Node tests without a DOM)
+let workSel: HTMLSelectElement;
+let stage: HTMLElement;
+let viewCanvas: HTMLCanvasElement;
+let viewCtx: CanvasRenderingContext2D;
+let inset: HTMLElement;
+let insetCanvas: HTMLCanvasElement;
+let insetCtx: CanvasRenderingContext2D;
+let loadingEl: HTMLElement;
+let statusPill: HTMLButtonElement;
+let statusText: HTMLElement;
+let billEl: HTMLElement;
+let hintEl: HTMLElement;
+let toolsToggle: HTMLButtonElement;
+let toolsPop: HTMLElement;
+let themeToggle: HTMLButtonElement;
+let themeIconSun: HTMLElement;
+let themeIconMoon: HTMLElement;
+let mobMotionBtn: HTMLButtonElement;
+let mobIconPause: HTMLElement;
+let mobIconPlay: HTMLElement;
+let sheetEl: HTMLElement;
+let sheetScrim: HTMLElement;
+let sheetOpenBtn: HTMLButtonElement;
+let sheetHandleWrap: HTMLElement;
+let metaThemeColor: HTMLMetaElement | null;
+
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-const workSel = $<HTMLSelectElement>('work');
-const stage = $('stage');
-const viewCanvas = $<HTMLCanvasElement>('view');
-const viewCtx = viewCanvas.getContext('2d')!;
-const inset = $('inset');
-const insetCanvas = $<HTMLCanvasElement>('inset-view');
-const insetCtx = insetCanvas.getContext('2d')!;
-const loadingEl = $('loading');
-const statusText = $('status-text');
-const billEl = $('bill');
-const settingsPop = $('settings-pop');
-const sunSlider = $<HTMLInputElement>('sun-slider');
-const sunLabel = $('sun-label');
-const spinBtn = $<HTMLButtonElement>('spin');
-const animBtn = $<HTMLButtonElement>('anim');
-const exportStripBtn = $<HTMLButtonElement>('export-strip');
-const outlinesChk = $<HTMLInputElement>('outlines');
-const shadowChk = $<HTMLInputElement>('ground-shadow');
+
+function bindDom(): void {
+  workSel = $<HTMLSelectElement>('work');
+  stage = $('stage');
+  viewCanvas = $<HTMLCanvasElement>('view');
+  viewCtx = viewCanvas.getContext('2d')!;
+  inset = $('inset');
+  insetCanvas = $<HTMLCanvasElement>('inset-view');
+  insetCtx = insetCanvas.getContext('2d')!;
+  loadingEl = $('loading');
+  statusPill = $<HTMLButtonElement>('status-pill');
+  statusText = $('status-text');
+  billEl = $('bill');
+  hintEl = $('hint');
+  toolsToggle = $<HTMLButtonElement>('tools-toggle');
+  toolsPop = $('tools-pop');
+  themeToggle = $<HTMLButtonElement>('theme-toggle');
+  themeIconSun = $('theme-icon-sun');
+  themeIconMoon = $('theme-icon-moon');
+  mobMotionBtn = $<HTMLButtonElement>('mob-motion');
+  mobIconPause = $('mob-icon-pause');
+  mobIconPlay = $('mob-icon-play');
+  sheetEl = $('sheet');
+  sheetScrim = $('sheet-scrim');
+  sheetOpenBtn = $<HTMLButtonElement>('sheet-open');
+  sheetHandleWrap = $('sheet-handle-wrap');
+  metaThemeColor = document.getElementById('meta-theme-color') as HTMLMetaElement | null;
+}
+
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 768;
+}
+
+function dismissHint(): void {
+  if (hintDismissed) return;
+  hintDismissed = true;
+  hintEl.classList.add('faded');
+}
+
+function updateHintText(): void {
+  const s = I18N[lang];
+  const isTouch = isMobileViewport() || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
+  hintEl.textContent = isTouch ? s.hintTouch : s.hintDesktop;
+}
+
+function currentPrepared(work: LoadedWork): PreparedMeshScene {
+  const cached = work.preparedByTheme[theme];
+  if (cached) return cached;
+
+  const backdrop = resolveThemeBackdrop(theme, work.kind, work.id, work.darkBgHex);
+  let prepared: PreparedMeshScene;
+  if (work.bases) {
+    prepared = prepareScene({
+      instances: work.bases.map((b) => ({
+        id: b.id,
+        mesh: b.mesh,
+        transform: { pos: b.pos, yaw: b.yawOffset, pitch: 0, roll: 0, scale: b.scale ?? 1 },
+      })),
+      lightDir: DEFAULT_LIGHT_DIR,
+      backgroundHex: backdrop.bgHex,
+      ...(backdrop.groundShadowHex ? { groundShadowHex: backdrop.groundShadowHex } : {}),
+    });
+    patchFramingVol(prepared, work.bases);
+  } else {
+    prepared = prepareScene({
+      instances: [{ id: 1, mesh: work.singleMesh!, transform: { yaw: 0, pitch: 0, roll: 0 } }],
+      lightDir: DEFAULT_LIGHT_DIR,
+      backgroundHex: backdrop.bgHex,
+      ...(backdrop.groundShadowHex ? { groundShadowHex: backdrop.groundShadowHex } : {}),
+    });
+  }
+  work.preparedByTheme[theme] = prepared;
+  return prepared;
+}
+
+function applyThemeUi(): void {
+  const s = I18N[lang];
+  document.documentElement.dataset.theme = theme;
+  themeIconSun.style.display = theme === 'dark' ? 'block' : 'none';
+  themeIconMoon.style.display = theme === 'light' ? 'block' : 'none';
+  const label = theme === 'dark' ? s.themeToLight : s.themeToDark;
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.title = label;
+  if (metaThemeColor) {
+    metaThemeColor.content = theme === 'dark' ? '#0e121b' : '#f4f1ea';
+  }
+  syncStageBackdrop();
+}
+
+function syncStageBackdrop(): void {
+  if (!currentWork) {
+    stage.style.backgroundColor = '';
+    return;
+  }
+  if (mode === 'sprite') {
+    stage.style.backgroundColor = '';
+    return;
+  }
+  const backdrop = resolveThemeBackdrop(theme, currentWork.kind, currentWork.id, currentWork.darkBgHex);
+  stage.style.backgroundColor = backdrop.bgHex;
+}
 
 function applyI18n(): void {
   const s = I18N[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  $('lang-toggle').textContent = s.langToggle;
+  $('github-link').setAttribute('aria-label', s.githubLabel);
   $('mode-scene').textContent = s.modeScene;
   $('mode-sprite').textContent = s.modeSprite;
-  $('lang-toggle').textContent = s.langToggle;
-  $('details-toggle').textContent = s.details;
   $('lbl-load').textContent = s.loadTime;
   $('lbl-source').textContent = s.sourceMode;
   $('lbl-cpu').textContent = s.cpuFrame;
   $('lbl-instances').textContent = s.instances;
   $('lbl-tris').textContent = s.triangles;
   $('lbl-palette').textContent = s.palette;
-  $('inset-toggle').textContent = s.insetTitle;
-  spinBtn.textContent = s.autoOrbit;
-  animBtn.textContent = s.livingAnim;
-  $('lbl-density').textContent = s.density;
-  $('lbl-sun').textContent = s.sun;
-  $('lbl-zoom').textContent = s.zoom;
+  $('inset-label').textContent = s.insetTitle;
+  $('lbl-tools').textContent = s.tools;
   $('lbl-angles').textContent = s.angles;
-  $('lbl-export').textContent = s.exportLabel;
-  $('export-1x').textContent = s.export1x;
-  $('export-4x').textContent = s.export4x;
-  exportStripBtn.textContent = s.exportStrip;
-  $('settings-toggle').textContent = s.settings;
+  $('lbl-zoom').textContent = s.zoom;
   $('lbl-outlines').textContent = s.outlines;
   $('lbl-shadow').textContent = s.groundShadow;
-  document.querySelectorAll<HTMLButtonElement>('[data-i18n]').forEach((el) => {
+  $('lbl-inset').textContent = s.insetToggle;
+  $('lbl-export').textContent = s.exportLabel;
+  $('sheet-title').textContent = s.controls;
+  $('sheet-close').textContent = s.close;
+  $('sheet-lbl-mode').textContent = s.sheetMode;
+  $('sheet-lbl-lighting').textContent = s.sheetLighting;
+  $('sheet-lbl-camera').textContent = s.sheetCamera;
+  $('sheet-lbl-display').textContent = s.sheetDisplay;
+  $('sheet-lbl-export').textContent = s.sheetExport;
+  $('sheet-lbl-stats').textContent = s.sheetStats;
+  $('anim').textContent = s.livingAnim;
+  $('spin').textContent = s.autoOrbit;
+  mobMotionBtn.setAttribute('aria-label', s.playPause);
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     const key = el.dataset.i18n as keyof typeof s;
     if (s[key]) el.textContent = s[key];
   });
+  document.querySelectorAll<HTMLButtonElement>('.sun-reset').forEach((btn) => {
+    btn.title = s.sunDefault;
+    btn.setAttribute('aria-label', s.sunDefault);
+  });
+  applyThemeUi();
+  updateHintText();
   populateWorkSelect();
+  syncAllControls();
   updateBill();
 }
 
@@ -169,6 +392,119 @@ function populateWorkSelect(): void {
   if (ogScenes.children.length > 0) workSel.appendChild(ogScenes);
   if (ogProps.children.length > 0) workSel.appendChild(ogProps);
   if (prevVal) workSel.value = prevVal;
+}
+
+function syncAllControls(): void {
+  document.querySelectorAll<HTMLButtonElement>('.mode-btn').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.density').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.density) === density));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.zoom').forEach((btn) => {
+    const val = btn.dataset.zoom === 'auto' ? 'auto' : Number(btn.dataset.zoom);
+    btn.setAttribute('aria-pressed', String(val === zoomMode));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.anim-btn').forEach((btn) => {
+    btn.disabled = !currentWork?.animated;
+    btn.setAttribute('aria-pressed', String(animate));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.spin-btn').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(autoOrbit));
+  });
+  document.querySelectorAll<HTMLInputElement>('.outlines-chk').forEach((chk) => {
+    chk.checked = outlines;
+  });
+  document.querySelectorAll<HTMLInputElement>('.shadow-chk').forEach((chk) => {
+    chk.checked = groundShadow;
+  });
+  document.querySelectorAll<HTMLInputElement>('.inset-chk').forEach((chk) => {
+    chk.checked = insetVisible;
+  });
+  inset.classList.toggle('hidden', !insetVisible);
+
+  const isProp = currentWork?.kind === 'prop';
+  document.querySelectorAll<HTMLButtonElement>('.export-strip').forEach((btn) => {
+    btn.disabled = !isProp;
+    btn.title = isProp ? '' : I18N[lang].spriteExportHint;
+  });
+
+  const motionActive = currentWork?.animated ? animate : autoOrbit;
+  mobMotionBtn.setAttribute('aria-pressed', String(motionActive));
+  mobIconPause.style.display = motionActive ? 'block' : 'none';
+  mobIconPlay.style.display = motionActive ? 'none' : 'block';
+}
+
+function setSunReadout(text: string, sliderVal?: string): void {
+  document.querySelectorAll<HTMLElement>('.sun-label').forEach((el) => {
+    el.textContent = text;
+  });
+  if (sliderVal !== undefined) {
+    document.querySelectorAll<HTMLInputElement>('.sun-slider').forEach((el) => {
+      el.value = sliderVal;
+    });
+  }
+}
+
+function setSheetOpen(open: boolean): void {
+  sheetEl.classList.toggle('open', open);
+  sheetScrim.classList.toggle('open', open);
+  sheetOpenBtn.setAttribute('aria-expanded', String(open));
+  if (!open) {
+    sheetEl.style.transform = '';
+    sheetEl.classList.remove('dragging');
+  }
+}
+
+function setToolsOpen(open: boolean): void {
+  toolsPop.classList.toggle('open', open);
+  toolsToggle.setAttribute('aria-expanded', String(open));
+}
+
+function setBillOpen(open: boolean): void {
+  billEl.classList.toggle('open', open);
+  statusPill.setAttribute('aria-expanded', String(open));
+}
+
+function resetView(): void {
+  yawDeg = currentWork?.animated ? 0 : DEFAULT_YAW;
+  pitchDeg = DEFAULT_PITCH;
+  zoomMode = 'auto';
+  syncAllControls();
+  renderFrame();
+}
+
+function toggleMotion(): void {
+  if (currentWork?.animated) {
+    animate = !animate;
+  } else {
+    autoOrbit = !autoOrbit;
+  }
+  syncAllControls();
+  renderFrame();
+}
+
+function setDensity(next: number): void {
+  density = next;
+  syncAllControls();
+  renderFrame();
+}
+
+function setTheme(next: Theme): void {
+  theme = next;
+  applyThemeUi();
+  if (currentWork) renderFrame();
+}
+
+function stepZoom(dir: 1 | -1): void {
+  const levels: readonly (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
+  const current = zoomMode === 'auto' ? lastCssScale : zoomMode;
+  const idx = levels.findIndex((z) => z >= current);
+  const baseIdx = idx === -1 ? levels.length - 1 : idx;
+  const nextIdx = Math.max(0, Math.min(levels.length - 1, baseIdx + dir));
+  zoomMode = levels[nextIdx]!;
+  syncAllControls();
+  renderFrame();
 }
 
 async function fetchManifest(): Promise<PlaygroundManifest | null> {
@@ -210,32 +546,24 @@ async function loadBakedScene(entry: ManifestSceneEntry): Promise<LoadedWork> {
     ...(p.scale !== undefined ? { scale: p.scale } : {}),
   }));
 
-  const prepared = prepareScene({
-    instances: bases.map((b) => ({
-      id: b.id,
-      mesh: b.mesh,
-      transform: { pos: b.pos, yaw: b.yawOffset, pitch: 0, roll: 0, scale: b.scale ?? 1 },
-    })),
-    lightDir: DEFAULT_LIGHT_DIR,
-    backgroundHex: entry.bgHex,
-  });
-  patchFramingVol(prepared, bases);
-
-  return {
+  const work: LoadedWork = {
     id: entry.id,
     kind: 'scene',
     animated: entry.animated,
     source: 'baked',
-    loadMs: performance.now() - t0,
-    prepared,
+    loadMs: 0,
+    preparedByTheme: {},
     bases,
     singleMesh: null,
-    bgHex: entry.bgHex,
+    darkBgHex: entry.bgHex,
     baseWidth: entry.defaultWidth,
     baseHeight: entry.defaultHeight,
     paletteColorCount: entry.paletteColorCount,
     totalTris: entry.totalTris,
   };
+  currentPrepared(work);
+  work.loadMs = performance.now() - t0;
+  return work;
 }
 
 async function loadWork(item: WorkItem): Promise<void> {
@@ -247,43 +575,37 @@ async function loadWork(item: WorkItem): Promise<void> {
     let loaded: LoadedWork;
     if (manifest && item.kind === 'scene') {
       const mScene = manifest.scenes.find((x) => x.id === item.id);
-      if (mScene) {
-        loaded = await loadBakedScene(mScene);
-      } else {
-        throw new Error(`Scene not in manifest: ${item.id}`);
-      }
+      if (!mScene) throw new Error(`Scene not in manifest: ${item.id}`);
+      loaded = await loadBakedScene(mScene);
     } else if (manifest && item.kind === 'prop') {
       const mProp = manifest.props.find((x) => x.id === item.id);
-      if (mProp) {
-        const t0 = performance.now();
-        const mesh = await fetchMesh(mProp.meshKey);
-        const prepared = prepareScene({
-          instances: [{ id: 1, mesh, transform: { yaw: 0, pitch: 0, roll: 0 } }],
-          lightDir: DEFAULT_LIGHT_DIR,
-          backgroundHex: mProp.bgHex,
-        });
-        const frameSize = recommendFrameSize(prepared.framingVol, DEFAULT_CAMERA, {
-          includeShadow: true,
-          lightDir: DEFAULT_LIGHT_DIR,
-        });
-        loaded = {
-          id: mProp.id,
-          kind: 'prop',
-          animated: false,
-          source: 'baked',
-          loadMs: performance.now() - t0,
-          prepared,
-          bases: null,
-          singleMesh: mesh,
-          bgHex: mProp.bgHex,
-          baseWidth: Math.max(frameSize, 48),
-          baseHeight: Math.max(frameSize, 48),
-          paletteColorCount: countPalette([mesh], mProp.bgHex).paletteColorCount,
-          totalTris: mesh.triCount,
-        };
-      } else {
-        throw new Error(`Prop not in manifest: ${item.id}`);
-      }
+      if (!mProp) throw new Error(`Prop not in manifest: ${item.id}`);
+      const t0 = performance.now();
+      const mesh = await fetchMesh(mProp.meshKey);
+      const darkPrep = prepareScene({
+        instances: [{ id: 1, mesh, transform: { yaw: 0, pitch: 0, roll: 0 } }],
+        lightDir: DEFAULT_LIGHT_DIR,
+        backgroundHex: mProp.bgHex,
+      });
+      const frameSize = recommendFrameSize(darkPrep.framingVol, DEFAULT_CAMERA, {
+        includeShadow: true,
+        lightDir: DEFAULT_LIGHT_DIR,
+      });
+      loaded = {
+        id: mProp.id,
+        kind: 'prop',
+        animated: false,
+        source: 'baked',
+        loadMs: performance.now() - t0,
+        preparedByTheme: { dark: darkPrep },
+        bases: null,
+        singleMesh: mesh,
+        darkBgHex: mProp.bgHex,
+        baseWidth: Math.max(frameSize, 48),
+        baseHeight: Math.max(frameSize, 48),
+        paletteColorCount: countPalette([mesh], mProp.bgHex).paletteColorCount,
+        totalTris: mesh.triCount,
+      };
     } else if (item.kind === 'scene') {
       const t0 = performance.now();
       const sEntry = findScene(item.id)!;
@@ -294,10 +616,10 @@ async function loadWork(item: WorkItem): Promise<void> {
         animated: sEntry.animated,
         source: 'live',
         loadMs: performance.now() - t0,
-        prepared: built.prepared,
+        preparedByTheme: { dark: built.prepared },
         bases: built.bases,
         singleMesh: null,
-        bgHex: built.prepared.scene.backgroundHex ?? '#1f2436',
+        darkBgHex: built.prepared.scene.backgroundHex ?? '#1f2436',
         baseWidth: built.defaultWidth,
         baseHeight: built.defaultHeight,
         paletteColorCount: built.paletteColorCount,
@@ -307,12 +629,12 @@ async function loadWork(item: WorkItem): Promise<void> {
       const t0 = performance.now();
       const pEntry = findProp(item.id)!;
       const mesh = compileSurfaceMeshFromVolume(pEntry.build());
-      const prepared = prepareScene({
+      const darkPrep = prepareScene({
         instances: [{ id: 1, mesh, transform: { yaw: 0, pitch: 0, roll: 0 } }],
         lightDir: DEFAULT_LIGHT_DIR,
         backgroundHex: pEntry.bgHex,
       });
-      const frameSize = recommendFrameSize(prepared.framingVol, DEFAULT_CAMERA, {
+      const frameSize = recommendFrameSize(darkPrep.framingVol, DEFAULT_CAMERA, {
         includeShadow: true,
         lightDir: DEFAULT_LIGHT_DIR,
       });
@@ -322,10 +644,10 @@ async function loadWork(item: WorkItem): Promise<void> {
         animated: false,
         source: 'live',
         loadMs: performance.now() - t0,
-        prepared,
+        preparedByTheme: { dark: darkPrep },
         bases: null,
         singleMesh: mesh,
-        bgHex: pEntry.bgHex,
+        darkBgHex: pEntry.bgHex,
         baseWidth: Math.max(frameSize, 48),
         baseHeight: Math.max(frameSize, 48),
         paletteColorCount: countPalette([mesh], pEntry.bgHex).paletteColorCount,
@@ -335,9 +657,6 @@ async function loadWork(item: WorkItem): Promise<void> {
 
     currentWork = loaded;
     workspace = null;
-    exportStripBtn.disabled = loaded.kind !== 'prop';
-    exportStripBtn.title = loaded.kind === 'prop' ? '' : I18N[lang].spriteExportHint;
-    animBtn.disabled = !loaded.animated;
     animPhase = 0;
 
     if (loaded.kind === 'scene' && loaded.animated) {
@@ -347,8 +666,13 @@ async function loadWork(item: WorkItem): Promise<void> {
       yawDeg = DEFAULT_YAW;
       pitchDeg = DEFAULT_PITCH;
     }
+    if (customSunU === null && loaded.id !== 'sundial-plaza') {
+      setSunReadout('DEF', '0.5');
+    }
 
     workSel.value = `${item.kind}:${item.id}`;
+    syncStageBackdrop();
+    syncAllControls();
     updateBill();
     renderFrame();
   } finally {
@@ -364,11 +688,50 @@ function activeLightDir(): Vec3 {
   }
   if (currentWork?.id === 'sundial-plaza' && animate) {
     const st = evaluateSunState(animPhase);
-    sunLabel.textContent = st.timeLabel;
-    sunSlider.value = String(st.u.toFixed(2));
+    setSunReadout(st.timeLabel, String(st.u.toFixed(2)));
     return st.lightDir;
   }
   return DEFAULT_LIGHT_DIR;
+}
+
+function applyCanvasDisplaySize(w: number, h: number): void {
+  const rect = stage.getBoundingClientRect();
+  const isMobile = isMobileViewport();
+  const padX = isMobile ? 16 : 36;
+  const padY = isMobile ? 136 : 148;
+  const availW = Math.max(120, rect.width - padX);
+  const availH = Math.max(120, rect.height - padY);
+
+  let dispW: number;
+  let dispH: number;
+  if (zoomMode === 'auto') {
+    const s = computeAutoFitScale(w, h, availW, availH);
+    lastCssScale = s;
+    dispW = w * s;
+    dispH = h * s;
+    // On compact phones where even 1× exceeds viewport, fit cleanly preserving exact ratio
+    if (dispW > rect.width - 12 || dispH > rect.height - 108) {
+      const fit = Math.min((rect.width - 12) / w, (rect.height - 108) / h);
+      dispW = Math.max(64, Math.floor(w * fit));
+      dispH = Math.max(64, Math.floor(h * fit));
+    }
+  } else {
+    lastCssScale = zoomMode;
+    dispW = w * zoomMode;
+    dispH = h * zoomMode;
+    // Never induce page scrollbars; softly cap inside stage bounds if larger than screen
+    const maxW = Math.max(120, rect.width - 12);
+    const maxH = Math.max(120, rect.height - 12);
+    if (dispW > maxW || dispH > maxH) {
+      const fit = Math.min(maxW / dispW, maxH / dispH);
+      dispW = Math.floor(dispW * fit);
+      dispH = Math.floor(dispH * fit);
+    }
+  }
+  viewCanvas.style.width = `${dispW}px`;
+  viewCanvas.style.height = `${dispH}px`;
+  insetCanvas.style.width = `${Math.min(w, isMobile ? 180 : 240)}px`;
+  insetCanvas.style.height = 'auto';
 }
 
 function renderFrame(): void {
@@ -383,41 +746,45 @@ function renderFrame(): void {
     insetCanvas.height = h;
   }
 
-  const cam = { squash: DEFAULT_CAMERA.squash * density, lift: DEFAULT_CAMERA.lift * density };
-  const lightDir = activeLightDir();
+  const prepared = currentPrepared(currentWork);
   const isSprite = mode === 'sprite';
+  const cam = resolvePlaygroundCamera(mode, currentWork.kind);
+  const lightDir = activeLightDir();
+  const backdrop = resolveThemeBackdrop(theme, currentWork.kind, currentWork.id, currentWork.darkBgHex);
 
   if (currentWork.bases) {
     if (currentWork.animated && animate) {
       if (currentWork.id === 'floating-windmill') {
-        applyFloatingWindmillPose(currentWork.prepared, currentWork.bases, yawDeg, animPhase);
+        applyFloatingWindmillPose(prepared, currentWork.bases, yawDeg, animPhase);
       } else if (currentWork.id === 'mecha-hangar') {
-        applyMechaHangarPose(currentWork.prepared, currentWork.bases, yawDeg, animPhase);
+        applyMechaHangarPose(prepared, currentWork.bases, yawDeg, animPhase);
       } else if (currentWork.id === 'lighthouse-cove') {
-        applyLighthouseCovePose(currentWork.prepared, currentWork.bases, yawDeg, animPhase);
+        applyLighthouseCovePose(prepared, currentWork.bases, yawDeg, animPhase);
       } else {
-        applyShowcaseOrbit(currentWork.prepared, currentWork.bases, yawDeg, pitchDeg);
+        applyShowcaseOrbit(prepared, currentWork.bases, yawDeg, pitchDeg);
       }
     } else {
-      applyShowcaseOrbit(currentWork.prepared, currentWork.bases, yawDeg, pitchDeg);
+      applyShowcaseOrbit(prepared, currentWork.bases, yawDeg, pitchDeg);
     }
   } else {
-    const inst = currentWork.prepared.scene.instances[0] as { transform: { yaw: number; pitch: number; roll: number } };
+    const inst = prepared.scene.instances[0] as { transform: RigidTransform };
     inst.transform = {
       yaw: (yawDeg * Math.PI) / 180,
       pitch: (pitchDeg * Math.PI) / 180,
       roll: 0,
     };
   }
+  applyGroundAnchoredDensity(prepared.scene.instances, density);
 
-  const origin = computeDefaultOrigin(currentWork.prepared.framingVol, w, h, cam, {
+  const framingVol = scaleFramingVolume(prepared.framingVol, density);
+  const origin = computeDefaultOrigin(framingVol, w, h, cam, {
     includeShadow: !isSprite && groundShadow,
     lightDir,
   });
 
   const t0 = performance.now();
   const frame = renderPreparedSceneCPU(
-    currentWork.prepared,
+    prepared,
     {
       width: w,
       height: h,
@@ -431,7 +798,7 @@ function renderFrame(): void {
         outlines,
         sun: 'bvh',
         ao: true,
-        backgroundHex: currentWork.bgHex,
+        backgroundHex: backdrop.bgHex,
       },
     },
     workspace,
@@ -442,36 +809,45 @@ function renderFrame(): void {
   viewCtx.putImageData(img, 0, 0);
   insetCtx.putImageData(img, 0, 0);
 
-  // Integer CSS nearest-neighbor scaling (compensate density so apparent size stays consistent)
-  const effScale = Math.max(1, Math.round(zoom / density));
-  viewCanvas.style.width = `${w * effScale}px`;
-  viewCanvas.style.height = `${h * effScale}px`;
-  insetCanvas.style.width = `${w}px`;
-  insetCanvas.style.height = `${h}px`;
+  applyCanvasDisplaySize(w, h);
   stage.classList.toggle('sprite', isSprite);
+  syncStageBackdrop();
 
   fpsAccum += lastCpuMs;
   fpsCount++;
-  if (fpsCount >= 12) {
-    const avg = fpsAccum / fpsCount;
+  if (fpsCount >= 10 || statusText.textContent === '—') {
+    const avg = fpsAccum / Math.max(1, fpsCount);
     const estFps = Math.min(999, Math.round(1000 / Math.max(avg, 0.5)));
-    statusText.textContent = `${w}×${h} · ${avg.toFixed(1)} ms · ${estFps} ${I18N[lang].fpsLabel}`;
-    fpsAccum = 0;
-    fpsCount = 0;
-  } else if (statusText.textContent === '—') {
-    statusText.textContent = `${w}×${h} · ${lastCpuMs.toFixed(1)} ms`;
+    statusText.textContent = `${w}×${h} · ${avg.toFixed(0)} ms · ${estFps} ${I18N[lang].fpsLabel}`;
+    if (fpsCount >= 10) {
+      fpsAccum = 0;
+      fpsCount = 0;
+    }
   }
-  $('bill-cpu').textContent = `${lastCpuMs.toFixed(1)} ms`;
+  const cpuText = `${lastCpuMs.toFixed(1)} ms`;
+  $('bill-cpu').textContent = cpuText;
+  $('sheet-bill-cpu').textContent = cpuText;
 }
 
 function updateBill(): void {
   if (!currentWork) return;
   const s = I18N[lang];
-  $('bill-load').textContent = `${currentWork.loadMs.toFixed(0)} ms`;
-  $('bill-source').textContent = currentWork.source === 'baked' ? s.sourceBaked : s.sourceLive;
-  $('bill-instances').textContent = String(currentWork.prepared.instanceCount);
-  $('bill-tris').textContent = currentWork.totalTris.toLocaleString();
-  $('bill-palette').textContent = `${currentWork.paletteColorCount} colors`;
+  const load = `${currentWork.loadMs.toFixed(0)} ms`;
+  const source = currentWork.source === 'baked' ? s.sourceBaked : s.sourceLive;
+  const prepared = currentPrepared(currentWork);
+  const instCount = String(prepared.instanceCount);
+  const tris = currentWork.totalTris.toLocaleString();
+  const pal = `${currentWork.paletteColorCount} colors`;
+  $('bill-load').textContent = load;
+  $('bill-source').textContent = source;
+  $('bill-instances').textContent = instCount;
+  $('bill-tris').textContent = tris;
+  $('bill-palette').textContent = pal;
+  $('sheet-bill-load').textContent = load;
+  $('sheet-bill-source').textContent = source;
+  $('sheet-bill-instances').textContent = instCount;
+  $('sheet-bill-tris').textContent = tris;
+  $('sheet-bill-palette').textContent = pal;
 }
 
 function downloadBlob(blob: Blob, filename: string): void {
@@ -519,7 +895,14 @@ function tick(ts: number): void {
   rafId = requestAnimationFrame(tick);
 }
 
+function pointerDist(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
 async function init(): Promise<void> {
+  bindDom();
+  insetVisible = !isMobileViewport();
+
   manifest = await fetchManifest();
   if (manifest) {
     workItems = [
@@ -565,112 +948,288 @@ async function init(): Promise<void> {
     if (item) void loadWork(item);
   });
   $('prev').addEventListener('click', () => {
-    const idx = workSel.selectedIndex;
-    const nextIdx = (idx - 1 + workItems.length) % workItems.length;
+    const nextIdx = (workSel.selectedIndex - 1 + workItems.length) % workItems.length;
     void loadWork(workItems[nextIdx]!);
   });
   $('next').addEventListener('click', () => {
-    const idx = workSel.selectedIndex;
-    const nextIdx = (idx + 1) % workItems.length;
+    const nextIdx = (workSel.selectedIndex + 1) % workItems.length;
     void loadWork(workItems[nextIdx]!);
   });
-  $('mode-scene').addEventListener('click', () => {
-    mode = 'scene';
-    $('mode-scene').setAttribute('aria-pressed', 'true');
-    $('mode-sprite').setAttribute('aria-pressed', 'false');
-    renderFrame();
+  document.querySelectorAll<HTMLButtonElement>('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode === 'sprite' ? 'sprite' : 'scene';
+      syncAllControls();
+      renderFrame();
+    });
   });
-  $('mode-sprite').addEventListener('click', () => {
-    mode = 'sprite';
-    $('mode-scene').setAttribute('aria-pressed', 'false');
-    $('mode-sprite').setAttribute('aria-pressed', 'true');
-    renderFrame();
+  themeToggle.addEventListener('click', () => {
+    dismissHint();
+    setTheme(theme === 'dark' ? 'light' : 'dark');
   });
   $('lang-toggle').addEventListener('click', () => {
     lang = lang === 'en' ? 'zh' : 'en';
     applyI18n();
   });
-  $('details-toggle').addEventListener('click', () => billEl.classList.toggle('open'));
-  $('settings-toggle').addEventListener('click', () => settingsPop.classList.toggle('open'));
-  $('inset-toggle').addEventListener('click', () => inset.classList.toggle('collapsed'));
-  spinBtn.addEventListener('click', () => {
-    autoOrbit = !autoOrbit;
-    spinBtn.setAttribute('aria-pressed', String(autoOrbit));
+  statusPill.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setToolsOpen(false);
+    setBillOpen(!billEl.classList.contains('open'));
   });
-  animBtn.addEventListener('click', () => {
-    animate = !animate;
-    animBtn.setAttribute('aria-pressed', String(animate));
-    renderFrame();
+  toolsToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setBillOpen(false);
+    setToolsOpen(!toolsPop.classList.contains('open'));
+  });
+  $('inset-toggle').addEventListener('click', () => {
+    inset.classList.toggle('collapsed');
+  });
+  document.querySelectorAll<HTMLButtonElement>('.spin-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissHint();
+      autoOrbit = !autoOrbit;
+      syncAllControls();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('.anim-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissHint();
+      animate = !animate;
+      syncAllControls();
+      renderFrame();
+    });
+  });
+  mobMotionBtn.addEventListener('click', () => {
+    dismissHint();
+    toggleMotion();
   });
   document.querySelectorAll<HTMLButtonElement>('.density').forEach((btn) => {
     btn.addEventListener('click', () => {
-      density = Number(btn.dataset.density);
-      document.querySelectorAll('.density').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-      renderFrame();
+      dismissHint();
+      setDensity(Number(btn.dataset.density));
     });
   });
   document.querySelectorAll<HTMLButtonElement>('.zoom').forEach((btn) => {
     btn.addEventListener('click', () => {
-      zoom = Number(btn.dataset.zoom);
-      document.querySelectorAll('.zoom').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      dismissHint();
+      zoomMode = btn.dataset.zoom === 'auto' ? 'auto' : (Number(btn.dataset.zoom) as 1 | 2 | 3 | 4);
+      syncAllControls();
       renderFrame();
     });
   });
   document.querySelectorAll<HTMLButtonElement>('.angle').forEach((btn) => {
     btn.addEventListener('click', () => {
+      dismissHint();
       if (btn.dataset.reset) {
-        yawDeg = currentWork?.animated ? 0 : DEFAULT_YAW;
-        pitchDeg = DEFAULT_PITCH;
-      } else {
-        yawDeg = Number(btn.dataset.yaw);
-        pitchDeg = Number(btn.dataset.pitch);
+        resetView();
+        return;
       }
+      yawDeg = Number(btn.dataset.yaw);
+      pitchDeg = Number(btn.dataset.pitch);
       renderFrame();
     });
   });
-  sunSlider.addEventListener('input', () => {
-    const u = Number(sunSlider.value);
-    customSunU = u;
-    const hour = 7 + 11 * u;
-    const hh = Math.floor(hour).toString().padStart(2, '0');
-    const mm = Math.round((hour - Math.floor(hour)) * 60).toString().padStart(2, '0');
-    sunLabel.textContent = `${hh}:${mm}`;
-    renderFrame();
+  document.querySelectorAll<HTMLInputElement>('.sun-slider').forEach((slider) => {
+    slider.addEventListener('input', () => {
+      dismissHint();
+      const u = Number(slider.value);
+      customSunU = u;
+      setSunReadout(formatSunClockLabel(u), String(u));
+      renderFrame();
+    });
   });
-  $('sun-reset').addEventListener('click', () => {
-    customSunU = null;
-    sunLabel.textContent = 'DEF';
-    renderFrame();
+  document.querySelectorAll<HTMLButtonElement>('.sun-reset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      customSunU = null;
+      setSunReadout('DEF', '0.5');
+      renderFrame();
+    });
   });
-  outlinesChk.addEventListener('change', () => {
-    outlines = outlinesChk.checked;
-    renderFrame();
+  document.querySelectorAll<HTMLInputElement>('.outlines-chk').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      outlines = chk.checked;
+      syncAllControls();
+      renderFrame();
+    });
   });
-  shadowChk.addEventListener('change', () => {
-    groundShadow = shadowChk.checked;
-    renderFrame();
+  document.querySelectorAll<HTMLInputElement>('.shadow-chk').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      groundShadow = chk.checked;
+      syncAllControls();
+      renderFrame();
+    });
   });
-  $('export-1x').addEventListener('click', () => exportCurrentPng(1));
-  $('export-4x').addEventListener('click', () => exportCurrentPng(4));
-  exportStripBtn.addEventListener('click', () => exportSprite8());
+  document.querySelectorAll<HTMLInputElement>('.inset-chk').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      insetVisible = chk.checked;
+      syncAllControls();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('.export-1x').forEach((btn) => {
+    btn.addEventListener('click', () => exportCurrentPng(1));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.export-4x').forEach((btn) => {
+    btn.addEventListener('click', () => exportCurrentPng(4));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.export-strip').forEach((btn) => {
+    btn.addEventListener('click', () => exportSprite8());
+  });
 
-  viewCanvas.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    dragStartX = e.clientX;
-    dragStartY = e.clientY;
-    dragYaw0 = yawDeg;
-    dragPitch0 = pitchDeg;
-    viewCanvas.setPointerCapture(e.pointerId);
+  // Mobile Bottom Sheet Drawer + swipe-down to dismiss
+  sheetOpenBtn.addEventListener('click', () => {
+    dismissHint();
+    setBillOpen(false);
+    setSheetOpen(true);
   });
-  viewCanvas.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    yawDeg = (dragYaw0 + (e.clientX - dragStartX) * 0.6) % 360;
-    pitchDeg = Math.max(-30, Math.min(35, dragPitch0 + (e.clientY - dragStartY) * 0.4));
-    renderFrame();
+  $('sheet-close').addEventListener('click', () => setSheetOpen(false));
+  sheetScrim.addEventListener('click', () => setSheetOpen(false));
+  sheetHandleWrap.addEventListener('pointerdown', (e) => {
+    sheetDragStartY = e.clientY;
+    sheetDragDeltaY = 0;
+    sheetEl.classList.add('dragging');
+    sheetHandleWrap.setPointerCapture(e.pointerId);
   });
-  viewCanvas.addEventListener('pointerup', () => {
-    dragging = false;
+  sheetHandleWrap.addEventListener('pointermove', (e) => {
+    if (sheetDragStartY === null) return;
+    sheetDragDeltaY = Math.max(0, e.clientY - sheetDragStartY);
+    sheetEl.style.transform = `translateY(${sheetDragDeltaY}px)`;
   });
+  sheetHandleWrap.addEventListener('pointerup', () => {
+    if (sheetDragStartY === null) return;
+    sheetDragStartY = null;
+    sheetEl.classList.remove('dragging');
+    if (sheetDragDeltaY > 90) {
+      setSheetOpen(false);
+    } else {
+      sheetEl.style.transform = '';
+    }
+  });
+
+  // Click outside closes desktop popovers
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target as Node;
+    if (toolsPop.classList.contains('open') && !toolsPop.contains(target) && !toolsToggle.contains(target)) {
+      setToolsOpen(false);
+    }
+    if (billEl.classList.contains('open') && !billEl.contains(target) && !statusPill.contains(target)) {
+      setBillOpen(false);
+    }
+  });
+
+  // Stage pointer gestures: 1-finger orbit, 2-finger pinch zoom, double-tap/double-click reset
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    dismissHint();
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stage.setPointerCapture(e.pointerId);
+
+    if (activePointers.size === 1) {
+      const now = performance.now();
+      if (e.pointerType !== 'mouse' && now - lastTapTs < 290) {
+        resetView();
+        lastTapTs = 0;
+        return;
+      }
+      lastTapTs = now;
+      dragging = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragYaw0 = yawDeg;
+      dragPitch0 = pitchDeg;
+    } else if (activePointers.size === 2) {
+      dragging = false;
+      const pts = Array.from(activePointers.values());
+      pinchStartDist = Math.max(10, pointerDist(pts[0]!, pts[1]!));
+      pinchStartScale = zoomMode === 'auto' ? lastCssScale : zoomMode;
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1 && dragging) {
+      yawDeg = (dragYaw0 + (e.clientX - dragStartX) * 0.55) % 360;
+      pitchDeg = Math.max(-30, Math.min(35, dragPitch0 + (e.clientY - dragStartY) * 0.35));
+      renderFrame();
+    } else if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = pointerDist(pts[0]!, pts[1]!);
+      const ratio = dist / pinchStartDist;
+      const next = Math.max(1, Math.min(4, Math.round(pinchStartScale * ratio))) as 1 | 2 | 3 | 4;
+      if (next !== zoomMode) {
+        zoomMode = next;
+        syncAllControls();
+        renderFrame();
+      }
+    }
+  });
+  const endPointer = (e: PointerEvent): void => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchStartDist = 0;
+    if (activePointers.size === 0) dragging = false;
+  };
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+  stage.addEventListener('dblclick', () => {
+    dismissHint();
+    resetView();
+  });
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      dismissHint();
+      if (Math.abs(e.deltaY) < 2) return;
+      stepZoom(e.deltaY < 0 ? 1 : -1);
+    },
+    { passive: false },
+  );
+
+  // Desktop keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'Escape') {
+      setToolsOpen(false);
+      setBillOpen(false);
+      setSheetOpen(false);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const nextIdx = (workSel.selectedIndex - 1 + workItems.length) % workItems.length;
+      void loadWork(workItems[nextIdx]!);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      const nextIdx = (workSel.selectedIndex + 1) % workItems.length;
+      void loadWork(workItems[nextIdx]!);
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      dismissHint();
+      toggleMotion();
+    } else if (e.key === '1') {
+      dismissHint();
+      setDensity(1);
+    } else if (e.key === '2') {
+      dismissHint();
+      setDensity(1.5);
+    } else if (e.key === '3') {
+      dismissHint();
+      setDensity(2);
+    } else if (e.key === 'r' || e.key === 'R') {
+      dismissHint();
+      resetView();
+    } else if (e.key === 't' || e.key === 'T') {
+      dismissHint();
+      setTheme(theme === 'dark' ? 'light' : 'dark');
+    }
+  });
+
+  // Smart auto-fit zoom driven by ResizeObserver
+  const ro = new ResizeObserver(() => {
+    updateHintText();
+    if (currentWork && workspace) {
+      applyCanvasDisplaySize(workspace.width, workspace.height);
+    }
+  });
+  ro.observe(stage);
 
   if (workItems.length > 0) {
     await loadWork(workItems[0]!);
@@ -678,4 +1237,6 @@ async function init(): Promise<void> {
   if (rafId === null) rafId = requestAnimationFrame(tick);
 }
 
-void init();
+if (typeof document !== 'undefined') {
+  void init();
+}
