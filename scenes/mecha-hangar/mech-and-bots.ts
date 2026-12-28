@@ -257,15 +257,13 @@ function makeMechUpperNode(): SdfNode {
   );
 
   // 4. Bulky asymmetric shoulder armor pods + missile rack + radar antenna
-  // Left shoulder (-X): oversized chamfered pauldron + 6-tube missile rack pod
+  // Left shoulder (-X): oversized chamfered pauldron w/ bold flat-wall hazard band (zero narrow-stripe flicker)
   const leftPauldron = sdf.paint(
     slab(-12.2, -6.2, -4.2, 4.2, 6.8, 12.6, { chamfer: 0.8, mat: 'mechTeal' }),
     {
-      kind: 'stripes',
-      coord: 'x',
-      width: 1.5,
-      mats: ['mechTeal', 'hazardYellow'],
-      phase: 0.3,
+      kind: 'inlay',
+      mask: slab(-12.8, -5.8, -4.8, 4.8, 9.4, 11.2),
+      mat: 'hazardYellow',
     },
   );
   parts.push(
@@ -383,13 +381,13 @@ function makeCargoBotNode(): SdfNode {
     }
   }
 
-  // Low-slung industrial yellow-and-black hazard flatbed chassis
+  // Low-slung industrial yellow-and-black hazard flatbed chassis (sharp edges + 4.0u stripes = zero shimmer)
   const chassis = sdf.paint(
-    slab(-7.0, 7.0, -3.2, 3.2, 1.4, 3.6, { chamfer: 0.5, mat: 'hazardYellow' }),
+    slab(-7.0, 7.0, -3.2, 3.2, 1.4, 3.6, { mat: 'hazardYellow' }),
     {
       kind: 'stripes',
       coord: 'x',
-      width: 2.0,
+      width: 4.0,
       mats: ['hazardYellow', 'hazardBlack'],
     },
   );

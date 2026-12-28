@@ -475,7 +475,7 @@ function makeCatwalkAndHudWallNode(): SdfNode {
       {
         kind: 'stripes',
         coord: 'z',
-        width: 2.0,
+        width: 4.0,
         mats: ['hazardYellow', 'hazardBlack'],
       },
     ),
@@ -710,21 +710,23 @@ function makeGantryCraneNode(): SdfNode {
   );
 
   // 2. Twin heavy cantilevered yellow-and-black hazard box girders extending forward over mech pad!
+  // Sharp 90° flat-top beams (exact 2.0u = 3.0px at D=1.5, no sub-pixel chamfer) + 4.0u stripe bands
+  // eliminate oblique-ray bevel depth shifts across stripe seams during horizontal crane travel.
   const leftGirder = sdf.paint(
-    slab(-4.5, -2.0, y0 + 2.5, y1, gz0, gz1, { chamfer: 0.5, mat: 'hazardYellow' }),
+    slab(-4.0, -2.0, y0 + 2.5, y1, gz0, gz1, { mat: 'hazardYellow' }),
     {
       kind: 'stripes',
       coord: 'y',
-      width: 3.5,
+      width: 4.0,
       mats: ['hazardYellow', 'hazardBlack'],
     },
   );
   const rightGirder = sdf.paint(
-    slab(2.0, 4.5, y0 + 2.5, y1, gz0, gz1, { chamfer: 0.5, mat: 'hazardYellow' }),
+    slab(2.0, 4.0, y0 + 2.5, y1, gz0, gz1, { mat: 'hazardYellow' }),
     {
       kind: 'stripes',
       coord: 'y',
-      width: 3.5,
+      width: 4.0,
       mats: ['hazardYellow', 'hazardBlack'],
     },
   );
@@ -735,7 +737,7 @@ function makeGantryCraneNode(): SdfNode {
     crossBraces.push(slab(-2.5, 2.5, cy - 0.8, cy + 0.8, gz0 + 1.0, gz1 - 0.5, { mat: 'steelDark' }));
   }
   const frontCap = sdf.paint(
-    slab(-5.0, 5.0, y1 - 1.5, y1 + 0.5, gz0 - 0.5, gz1 + 0.5, { chamfer: 0.5, mat: 'steelDark' }),
+    slab(-5.0, 5.0, y1 - 1.5, y1 + 0.5, gz0 - 0.5, gz1 + 0.5, { mat: 'steelDark' }),
     {
       kind: 'inlay',
       mask: slab(-5.5, 5.5, y1 - 0.5, y1 + 1.0, gz0 + 0.5, gz1 - 0.5),
@@ -768,10 +770,9 @@ function makeGantryCraneNode(): SdfNode {
       // Heavy twin hoist straps dropping to the yellow pulley block
       slab(-1.2, -0.5, trolleyY - 0.5, trolleyY + 0.5, CRANE_HOOK_MIN_Z + 1.5, gz0 - 1.0, { mat: 'steelMid' }),
       slab(0.5, 1.2, trolleyY - 0.5, trolleyY + 0.5, CRANE_HOOK_MIN_Z + 1.5, gz0 - 1.0, { mat: 'steelMid' }),
-      // Compact chamfered yellow-and-black hoist pulley block (bottom strictly = CRANE_HOOK_MIN_Z = 44.5)
+      // Compact yellow-and-black hoist pulley block (bottom strictly = CRANE_HOOK_MIN_Z = 44.5)
       sdf.paint(
         slab(-2.0, 2.0, trolleyY - 1.5, trolleyY + 1.5, CRANE_HOOK_MIN_Z, CRANE_HOOK_MIN_Z + 2.2, {
-          chamfer: 0.5,
           mat: 'hazardYellow',
         }),
         {
