@@ -31,9 +31,55 @@ import {
   scaleFramingVolume,
 } from '../apps/playground/src/main';
 import type { PlaygroundManifest } from '../apps/playground/scripts/bake-static';
+import { buildFloatingWindmillScene } from '../scenes/floating-windmill/index';
 import { applyShowcaseOrbit, meshLocalAabb, patchFramingVol, type ShowcaseInstanceBase } from '../scenes/scene-kit';
 import { buildStreetCornerScene } from '../scenes/street-corner/index';
 import { buildSundialPlazaScene, evaluateSunState } from '../scenes/sundial-plaza/index';
+
+interface SceneFramingInfo {
+  defaultWidth: number;
+  defaultHeight: number;
+  framingVol: {
+    w: number;
+    l: number;
+    h: number;
+    rotationCenter: [number, number];
+  };
+}
+
+function loadSceneFraming(
+  sceneId: string,
+  fallback: () => {
+    prepared: PreparedMeshScene;
+    defaultWidth: number;
+    defaultHeight: number;
+  },
+): SceneFramingInfo {
+  const manifestPath = resolve(process.cwd(), 'apps/playground/public/meshes/manifest.json');
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
+    const entry = manifest.scenes.find((s) => s.id === sceneId);
+    if (entry) {
+      return {
+        defaultWidth: entry.defaultWidth,
+        defaultHeight: entry.defaultHeight,
+        framingVol: entry.framingVol,
+      };
+    }
+  }
+  const built = fallback();
+  const fv = built.prepared.framingVol;
+  return {
+    defaultWidth: built.defaultWidth,
+    defaultHeight: built.defaultHeight,
+    framingVol: {
+      w: fv.w,
+      l: fv.l,
+      h: fv.h,
+      rotationCenter: [fv.rotationCenter[0], fv.rotationCenter[1]],
+    },
+  };
+}
 
 interface LoadedShowcaseScene {
   prepared: PreparedMeshScene;
@@ -497,9 +543,7 @@ describe('playground isotropic density & camera helpers', () => {
 
   it('keeps computePlaygroundDisplaySize strictly identical across density 1.0/1.5/2.0 on desktop and mobile', () => {
     const cam = resolvePlaygroundCamera('scene', 'scene');
-    const manifestPath = resolve(process.cwd(), 'apps/playground/public/meshes/manifest.json');
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
-    const entry = manifest.scenes.find((s) => s.id === 'street-corner')!;
+    const entry = loadSceneFraming('street-corner', buildStreetCornerScene);
 
     // Verify helper signature takes strictly 1 input argument (no density parameter).
     expect(computePlaygroundDisplaySize.length).toBe(1);
@@ -528,19 +572,20 @@ describe('playground isotropic density & camera helpers', () => {
         expect(outputs[2], `${vp.name}/${zoomMode} 2.0x`).toStrictEqual(outputs[0]);
       }
     }
-  });
+  }, 60_000);
 
   it('frames street-corner, floating-windmill, and sundial-plaza at 75%-96% of 390x844 mobile width in auto mode', () => {
     const cam = resolvePlaygroundCamera('scene', 'scene');
-    const manifestPath = resolve(process.cwd(), 'apps/playground/public/meshes/manifest.json');
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
     const stageWidth = 390;
     const stageHeight = 844;
+    const targets = [
+      ['street-corner', buildStreetCornerScene],
+      ['floating-windmill', buildFloatingWindmillScene],
+      ['sundial-plaza', buildSundialPlazaScene],
+    ] as const;
 
-    for (const sceneId of ['street-corner', 'floating-windmill', 'sundial-plaza'] as const) {
-      const entry = manifest.scenes.find((s) => s.id === sceneId);
-      expect(entry, `manifest scene ${sceneId}`).toBeDefined();
-      const { defaultWidth: baseWidth, defaultHeight: baseHeight, framingVol } = entry!;
+    for (const [sceneId, build] of targets) {
+      const { defaultWidth: baseWidth, defaultHeight: baseHeight, framingVol } = loadSceneFraming(sceneId, build);
 
       const res = computePlaygroundDisplaySize({
         baseWidth,
@@ -565,5 +610,5 @@ describe('playground isotropic density & camera helpers', () => {
       expect(res.dispW).toBe(Math.round(baseWidth * res.baseScale));
       expect(res.dispH).toBe(Math.round(baseHeight * res.baseScale));
     }
-  });
+  }, 60_000);
 });
