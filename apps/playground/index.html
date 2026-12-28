@@ -538,6 +538,15 @@
         background: var(--border);
         flex-shrink: 0;
       }
+      .dock-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 0 1px 0 4px;
+        letter-spacing: 0.01em;
+      }
       .sun-control {
         display: inline-flex;
         align-items: center;
@@ -651,21 +660,39 @@
         bottom: max(10px, env(safe-area-inset-bottom));
         z-index: 30;
         display: none;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
         gap: 6px;
         padding: 6px;
         border-radius: 18px;
       }
-      #mobile-bar .seg {
+      .mob-density-wrap {
         flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .mob-density-label {
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.1;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding-left: 6px;
+        letter-spacing: 0.01em;
+      }
+      #mobile-bar .seg {
+        width: 100%;
         justify-content: space-between;
         padding: 3px;
       }
       #mobile-bar .seg button {
         flex: 1 1 0;
-        height: 40px;
-        padding: 0 6px;
+        height: 36px;
+        padding: 0 4px;
         font-size: 12px;
         font-weight: 600;
       }
@@ -794,10 +821,10 @@
         #mobile-bar { display: flex; }
         #inset {
           left: 10px;
-          bottom: calc(74px + env(safe-area-inset-bottom));
+          bottom: calc(86px + env(safe-area-inset-bottom));
         }
         #hint {
-          bottom: calc(74px + env(safe-area-inset-bottom));
+          bottom: calc(86px + env(safe-area-inset-bottom));
           font-size: 11px;
         }
       }
@@ -890,7 +917,8 @@
 
       <!-- Desktop Floating Bottom Dock (>= 768px) -->
       <nav id="dock" class="glass" aria-label="Controls">
-        <div class="seg" role="group" aria-label="Density">
+        <span class="dock-label" data-i18n="density">Pixel Density</span>
+        <div class="seg density-group" role="group" aria-label="Pixel Density">
           <button class="density" type="button" data-density="1" aria-pressed="false">1.0×</button>
           <button class="density" type="button" data-density="1.5" aria-pressed="true">1.5×</button>
           <button class="density" type="button" data-density="2" aria-pressed="false">2.0×</button>
@@ -950,10 +978,13 @@
 
       <!-- Mobile Bottom Bar (< 768px) -->
       <nav id="mobile-bar" class="glass" aria-label="Mobile controls">
-        <div class="seg" role="group" aria-label="Density">
-          <button class="density" type="button" data-density="1" aria-pressed="false">1.0×</button>
-          <button class="density" type="button" data-density="1.5" aria-pressed="true">1.5×</button>
-          <button class="density" type="button" data-density="2" aria-pressed="false">2.0×</button>
+        <div class="mob-density-wrap">
+          <span class="mob-density-label" data-i18n="density">Pixel Density</span>
+          <div class="seg density-group" role="group" aria-label="Pixel Density">
+            <button class="density" type="button" data-density="1" aria-pressed="false">1.0×</button>
+            <button class="density" type="button" data-density="1.5" aria-pressed="true">1.5×</button>
+            <button class="density" type="button" data-density="2" aria-pressed="false">2.0×</button>
+          </div>
         </div>
         <button id="mob-motion" class="mob-icon-btn" type="button" aria-pressed="true" aria-label="Toggle motion">
           <svg id="mob-icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>

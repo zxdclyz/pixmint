@@ -16,13 +16,13 @@
 
 <p>
   <img src="docs/media/autumn-shrine.gif" width="49%" alt="Autumn Maple Shrine and Lantern Pond diorama on deep twilight plum backdrop with drifting river lanterns, koi fish, and turning waterwheel" />
-  <img src="docs/media/alpine-express.gif" width="49%" alt="Alpine Viaduct Steam Express 4-car steam train crossing a 3-arch viaduct on crisp morning sky" />
+  <img src="docs/media/deku-sanctuary.gif" width="49%" alt="Great Deku Tree and Master Sword cutaway sanctuary diorama on pale forest-mist backdrop with sakura canopy, recessed crystal pool, cutaway waterfall, wooden bridge, and Koroks" />
 </p>
 <p>
-  <img src="docs/media/game-ruins-quest.gif" width="49%" alt="Ancient Ruins Action-RPG sunlit sandstone sanctuary with articulated hero, floating rune crystal, bouncing slimes, and fairy companion rendered on pure CPU" />
-  <img src="docs/media/game-neon-skyway.gif" width="49%" alt="Neon Cyberpunk Skyway City rain-slicked plaza with hover-spinner, maglev pod, delivery drone, and cyber-courier rendered on pure CPU" />
+  <img src="docs/media/alpine-express.gif" width="49%" alt="Alpine Viaduct Steam Express 4-car steam train crossing a 3-arch viaduct on crisp morning sky" />
+  <img src="docs/media/mecha-hangar.gif" width="49%" alt="Tactical Mecha Hangar cutaway diorama on dark slate-navy backdrop with 4 moving actors" />
 </p>
-<sub><strong>Top:</strong> Autumn Maple Shrine &amp; Lantern Pond &amp; Alpine Viaduct Steam Express (<code>D=1.5</code>, 1.476 warm twilight vs cool daylight pair, ~477 KiB) &nbsp;·&nbsp; <strong>Bottom:</strong> Ancient Ruins Action-RPG &amp; Neon Cyberpunk Skyway City (exact <code>16:9</code> bespoke <code>960×540</code> gameplay worlds, pure CPU, ~628 KiB)</sub>
+<sub>All 4 boutique cutaway dioramas at exact <code>1210×820</code> (<code>1.476</code>, <code>D=1.5</code>, pure CPU, dark/light diagonal checkerboard, ~1.55 MiB total) — <strong>Top:</strong> Autumn Maple Shrine &amp; Deku Tree Sanctuary &nbsp;·&nbsp; <strong>Bottom:</strong> Alpine Steam Express &amp; Tactical Mecha Hangar</sub>
 
 </div>
 
@@ -57,9 +57,19 @@ Most 3D-to-pixel-art tools fall into two traps:
 
 ---
 
-## Showcase Gallery (10 Living Scenes)
+## Full-Bleed 2.5D Game Worlds
 
-<sub>4 hero scenes above + 6 scenes below — 10 living scenes (plus 2 tech-wipe GIFs &amp; 1 sprite card = 13 visuals total: 12 moving GIFs + 1 PNG-8), all rendered on pure CPU at <code>D=1.5</code> with <code>0</code> off-palette colors and <code>0</code> semi-alpha pixels.</sub>
+<p align="center">
+  <img src="docs/media/game-canyon-sanctum.gif" width="49%" alt="Canyon Ruin Sanctum sunlit 2.5D terracotta canyon RPG world with seamless continuous waterfall, roaming adventurer, and sentinel golem rendered on pure CPU" />
+  <img src="docs/media/game-frost-citadel.gif" width="49%" alt="Moonlit Frost Citadel winter 2.5D fortress RPG world with pointed-hat mage, frost fox, vaulted ice-ferry arch, waterwheel, and snowfall rendered on pure CPU" /><br />
+  <sub>Two bespoke <code>yaw=34°</code> 4-tier <code>960×540</code> (<code>16:9</code>, 8.0s, ~620 KiB pair, Warm Desert vs Moonlit Snow) — <strong>Left:</strong> <strong>Canyon Ruin Sanctum</strong> (sunlit terracotta canyon, seamless continuous waterfall, roaming adventurer &amp; sentinel golem) &nbsp;·&nbsp; <strong>Right:</strong> <strong>Moonlit Frost Citadel</strong> (winter fortress, pointed-hat mage &amp; frost fox, vaulted ice-ferry arch, waterwheel &amp; snowfall)</sub>
+</p>
+
+---
+
+## Showcase Gallery (11 Living Scenes)
+
+<sub>4 hero dioramas + 2 full-bleed game worlds above + 5 gallery dioramas below — 11 living scenes (plus 2 pipeline/density GIFs &amp; 1 sprite card = 14 visuals total: 13 moving GIFs + 1 PNG-8), all rendered on pure CPU at <code>D=1.5</code> with <code>0</code> off-palette colors and <code>0</code> semi-alpha pixels.</sub>
 
 <p align="center">
   <img src="docs/media/sundial-plaza.gif" width="100%" alt="Sundial Belltower Plaza 24-hour dynamic sun shadow time-lapse on warm cream backdrop" /><br />
@@ -67,16 +77,6 @@ Most 3D-to-pixel-art tools fall into two traps:
 </p>
 
 <table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/media/mecha-hangar.gif" width="100%" alt="Tactical Mecha Hangar animated diorama with 4 moving actors at 1.5x density" /><br />
-      <sub><strong>Tactical Mecha Hangar</strong> — 4 moving actors (<code>1.25</code>, 9.6s)</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/media/lighthouse-cove.gif" width="100%" alt="Cliffside Lighthouse Cove diorama with bobbing trawler and buoy on bright coastal morning sky" /><br />
-      <sub><strong>Cliffside Lighthouse Cove</strong> — Bobbing trawler &amp; buoy (<code>1.25</code>, 4.8s)</sub>
-    </td>
-  </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/media/street-corner.gif" width="100%" alt="Sunlit Corner Café 360-degree smooth orbit on warm editorial cream" /><br />
@@ -87,12 +87,17 @@ Most 3D-to-pixel-art tools fall into two traps:
       <sub><strong>Midnight Ramen Alley</strong> — Calm 360° orbit, midnight indigo (<code>1.22</code>, 12.0s)</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/media/lighthouse-cove.gif" width="100%" alt="Cliffside Lighthouse Cove diorama with bobbing trawler and buoy on deep coastal twilight backdrop" /><br />
+      <sub><strong>Cliffside Lighthouse Cove</strong> — Bobbing trawler &amp; buoy, coastal twilight (<code>1.476</code>, 4.8s)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/media/floating-windmill.gif" width="100%" alt="Skybound Windmill Isle diorama with spinning sails, moving shadows, and hovering airship on bright Ghibli sky" /><br />
+      <sub><strong>Skybound Windmill Isle</strong> — Spinning sails, shadows &amp; airship, bright sky (<code>1.476</code>, 9.6s)</sub>
+    </td>
+  </tr>
 </table>
-
-<p align="center">
-  <img src="docs/media/floating-windmill.gif" width="82%" alt="Skybound Windmill Isle diorama with spinning sails, moving shadows, and hovering airship on bright Ghibli sky" /><br />
-  <sub><strong>Skybound Windmill Isle</strong> — Spinning sails, moving shadows &amp; hovering airship (<code>1210×820</code>, 9.6s serene loop)</sub>
-</p>
 
 ### Same-Source 8-Direction Transparent Sprites
 

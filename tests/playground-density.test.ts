@@ -24,6 +24,7 @@ import {
   animCycleSecondsForWork,
   applyGroundAnchoredDensity,
   computeEffectiveCssScale,
+  computePlaygroundDisplaySize,
   computeStablePlaygroundOrigin,
   formatSunClockLabel,
   resolvePlaygroundCamera,
@@ -493,4 +494,76 @@ describe('playground isotropic density & camera helpers', () => {
     expect(spriteRes.objBox.maxX).toBe(sceneRes.objBox.maxX);
     expect(spriteRes.objBox.maxY).toBe(sceneRes.objBox.maxY);
   }, 60_000);
+
+  it('keeps computePlaygroundDisplaySize strictly identical across density 1.0/1.5/2.0 on desktop and mobile', () => {
+    const cam = resolvePlaygroundCamera('scene', 'scene');
+    const manifestPath = resolve(process.cwd(), 'apps/playground/public/meshes/manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
+    const entry = manifest.scenes.find((s) => s.id === 'street-corner')!;
+
+    // Verify helper signature takes strictly 1 input argument (no density parameter).
+    expect(computePlaygroundDisplaySize.length).toBe(1);
+
+    const viewports = [
+      { name: 'desktop', stageWidth: 1280, stageHeight: 800, isMobile: false },
+      { name: 'mobile', stageWidth: 390, stageHeight: 844, isMobile: true },
+    ] as const;
+
+    for (const vp of viewports) {
+      for (const zoomMode of ['auto', 2] as const) {
+        const outputs = [1.0, 1.5, 2.0].map((_density) =>
+          computePlaygroundDisplaySize({
+            baseWidth: entry.defaultWidth,
+            baseHeight: entry.defaultHeight,
+            framingVol: entry.framingVol,
+            cam,
+            kind: 'scene',
+            zoomMode,
+            stageWidth: vp.stageWidth,
+            stageHeight: vp.stageHeight,
+            isMobile: vp.isMobile,
+          }),
+        );
+        expect(outputs[1], `${vp.name}/${zoomMode} 1.5x`).toStrictEqual(outputs[0]);
+        expect(outputs[2], `${vp.name}/${zoomMode} 2.0x`).toStrictEqual(outputs[0]);
+      }
+    }
+  });
+
+  it('frames street-corner, floating-windmill, and sundial-plaza at 75%-96% of 390x844 mobile width in auto mode', () => {
+    const cam = resolvePlaygroundCamera('scene', 'scene');
+    const manifestPath = resolve(process.cwd(), 'apps/playground/public/meshes/manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaygroundManifest;
+    const stageWidth = 390;
+    const stageHeight = 844;
+
+    for (const sceneId of ['street-corner', 'floating-windmill', 'sundial-plaza'] as const) {
+      const entry = manifest.scenes.find((s) => s.id === sceneId);
+      expect(entry, `manifest scene ${sceneId}`).toBeDefined();
+      const { defaultWidth: baseWidth, defaultHeight: baseHeight, framingVol } = entry!;
+
+      const res = computePlaygroundDisplaySize({
+        baseWidth,
+        baseHeight,
+        framingVol,
+        cam,
+        kind: 'scene',
+        zoomMode: 'auto',
+        stageWidth,
+        stageHeight,
+        isMobile: true,
+      });
+
+      const radius = Math.hypot(framingVol.w / 2, framingVol.l / 2);
+      const rawSubjW = Math.min(baseWidth, 2 * radius + 16);
+      const subjectW = Math.max(baseWidth * 0.56, rawSubjW);
+      const renderedSubjectW = subjectW * res.baseScale;
+      const widthPct = renderedSubjectW / stageWidth;
+
+      expect(widthPct, `${sceneId} mobile subject width pct`).toBeGreaterThanOrEqual(0.75);
+      expect(widthPct, `${sceneId} mobile subject width pct`).toBeLessThanOrEqual(0.96);
+      expect(res.dispW).toBe(Math.round(baseWidth * res.baseScale));
+      expect(res.dispH).toBe(Math.round(baseHeight * res.baseScale));
+    }
+  });
 });

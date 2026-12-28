@@ -180,6 +180,83 @@ export function computeAutoFitScale(frameW: number, frameH: number, availW: numb
   return Math.max(1, Math.floor(Math.min(availW / frameW, availH / frameH)));
 }
 
+export interface PlaygroundDisplaySizeInput {
+  baseWidth: number;
+  baseHeight: number;
+  framingVol: PreparedMeshScene['framingVol'];
+  cam: CameraSpec;
+  kind: WorkKind;
+  zoomMode: ZoomMode;
+  stageWidth: number;
+  stageHeight: number;
+  isMobile: boolean;
+}
+
+export interface PlaygroundDisplaySize {
+  dispW: number;
+  dispH: number;
+  baseScale: number;
+}
+
+function computeSubjectBounds(
+  baseWidth: number,
+  baseHeight: number,
+  framingVol: PreparedMeshScene['framingVol'],
+  cam: CameraSpec,
+  kind: WorkKind,
+): { subjectW: number; subjectH: number } {
+  if (kind === 'prop') {
+    return { subjectW: baseWidth, subjectH: baseHeight };
+  }
+  const squash = Math.abs(cam.squash);
+  const lift = Math.abs(cam.lift);
+  const radius = Math.hypot(framingVol.w / 2, framingVol.l / 2);
+  const rawSubjW = Math.min(baseWidth, 2 * radius + 16);
+  const rawSubjH = Math.min(baseHeight, 2 * radius * squash + framingVol.h * lift + 18);
+  return {
+    subjectW: Math.max(baseWidth * 0.56, rawSubjW),
+    subjectH: Math.max(baseHeight * 0.62, rawSubjH),
+  };
+}
+
+/**
+ * Compute CSS display size for `#view` from unscaled 1.0× base dimensions and
+ * 360°-safe subject bounds. Intentionally takes NO `density` parameter so
+ * switching render density (1.0× ↔ 1.5× ↔ 2.0×) cannot shift display size.
+ */
+export function computePlaygroundDisplaySize(
+  input: PlaygroundDisplaySizeInput,
+): PlaygroundDisplaySize {
+  const { baseWidth, baseHeight, framingVol, cam, kind, zoomMode, stageWidth, stageHeight, isMobile } = input;
+  const safeBaseW = Math.max(1, baseWidth);
+  const safeBaseH = Math.max(1, baseHeight);
+  const { subjectW, subjectH } = computeSubjectBounds(safeBaseW, safeBaseH, framingVol, cam, kind);
+
+  let baseScale: number;
+  if (zoomMode === 'auto') {
+    const padX = isMobile ? 20 : 48;
+    const padY = isMobile ? 140 : 148;
+    const availW = Math.max(120, stageWidth - padX);
+    const availH = Math.max(120, stageHeight - padY);
+    const fitScale = Math.min(availW / Math.max(1, subjectW), availH / Math.max(1, subjectH));
+    const maxAutoScale = kind === 'prop' ? 6.0 : 4.0;
+    baseScale = Math.max(1, Math.min(maxAutoScale, fitScale));
+  } else {
+    baseScale = zoomMode;
+    const maxSubjW = Math.max(120, stageWidth * 2.2);
+    const maxSubjH = Math.max(120, stageHeight * 2.2);
+    if (subjectW * baseScale > maxSubjW || subjectH * baseScale > maxSubjH) {
+      baseScale = Math.max(0.5, Math.min(maxSubjW / Math.max(1, subjectW), maxSubjH / Math.max(1, subjectH)));
+    }
+  }
+
+  return {
+    dispW: Math.round(safeBaseW * baseScale),
+    dispH: Math.round(safeBaseH * baseScale),
+    baseScale,
+  };
+}
+
 export function isDaytimeWork(kind: WorkKind, id: string): boolean {
   return kind === 'prop' || !NIGHT_SCENES.has(id);
 }
@@ -222,6 +299,8 @@ let lastFrameTs = 0;
 let rafId: number | null = null;
 let fpsAccum = 0;
 let fpsCount = 0;
+let lastStatusW = 0;
+let lastStatusH = 0;
 let lastCpuMs = 0;
 
 // Gesture tracking
@@ -402,6 +481,10 @@ function applyI18n(): void {
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     const key = el.dataset.i18n as keyof typeof s;
     if (s[key]) el.textContent = s[key];
+  });
+  document.querySelectorAll<HTMLElement>('.density-group').forEach((el) => {
+    el.title = s.densityHint;
+    el.setAttribute('aria-label', s.density);
   });
   document.querySelectorAll<HTMLButtonElement>('.sun-reset').forEach((btn) => {
     btn.title = s.sunDefault;
@@ -735,43 +818,26 @@ function activeLightDir(): Vec3 {
   return DEFAULT_LIGHT_DIR;
 }
 
-function applyCanvasDisplaySize(w: number, h: number): void {
+function applyCanvasDisplaySize(): void {
+  if (!currentWork) return;
   const rect = stage.getBoundingClientRect();
   const isMobile = isMobileViewport();
-  const padX = isMobile ? 16 : 36;
-  const padY = isMobile ? 136 : 148;
-  const availW = Math.max(120, rect.width - padX);
-  const availH = Math.max(120, rect.height - padY);
-
-  let dispW: number;
-  let dispH: number;
-  if (zoomMode === 'auto') {
-    const s = computeAutoFitScale(w, h, availW, availH);
-    lastCssScale = s;
-    dispW = w * s;
-    dispH = h * s;
-    // On compact phones where even 1× exceeds viewport, fit cleanly preserving exact ratio
-    if (dispW > rect.width - 12 || dispH > rect.height - 108) {
-      const fit = Math.min((rect.width - 12) / w, (rect.height - 108) / h);
-      dispW = Math.max(64, Math.floor(w * fit));
-      dispH = Math.max(64, Math.floor(h * fit));
-    }
-  } else {
-    lastCssScale = zoomMode;
-    dispW = w * zoomMode;
-    dispH = h * zoomMode;
-    // Never induce page scrollbars; softly cap inside stage bounds if larger than screen
-    const maxW = Math.max(120, rect.width - 12);
-    const maxH = Math.max(120, rect.height - 12);
-    if (dispW > maxW || dispH > maxH) {
-      const fit = Math.min(maxW / dispW, maxH / dispH);
-      dispW = Math.floor(dispW * fit);
-      dispH = Math.floor(dispH * fit);
-    }
-  }
+  const cam = resolvePlaygroundCamera(mode, currentWork.kind);
+  const { dispW, dispH, baseScale } = computePlaygroundDisplaySize({
+    baseWidth: currentWork.baseWidth,
+    baseHeight: currentWork.baseHeight,
+    framingVol: currentPrepared(currentWork).framingVol,
+    cam,
+    kind: currentWork.kind,
+    zoomMode,
+    stageWidth: rect.width,
+    stageHeight: rect.height,
+    isMobile,
+  });
+  lastCssScale = baseScale;
   viewCanvas.style.width = `${dispW}px`;
   viewCanvas.style.height = `${dispH}px`;
-  insetCanvas.style.width = `${Math.min(w, isMobile ? 180 : 240)}px`;
+  insetCanvas.style.width = `${Math.min(currentWork.baseWidth, isMobile ? 160 : 220)}px`;
   insetCanvas.style.height = 'auto';
 }
 
@@ -847,17 +913,20 @@ function renderFrame(): void {
   viewCtx.putImageData(img, 0, 0);
   insetCtx.putImageData(img, 0, 0);
 
-  applyCanvasDisplaySize(w, h);
+  applyCanvasDisplaySize();
   stage.classList.toggle('sprite', isSprite);
   syncStageBackdrop();
 
   fpsAccum += lastCpuMs;
   fpsCount++;
-  if (fpsCount >= 10 || statusText.textContent === '—') {
-    const avg = fpsAccum / Math.max(1, fpsCount);
+  const sizeChanged = w !== lastStatusW || h !== lastStatusH;
+  if (sizeChanged || fpsCount >= 10 || statusText.textContent === '—') {
+    const avg = sizeChanged ? lastCpuMs : fpsAccum / Math.max(1, fpsCount);
     const estFps = Math.min(999, Math.round(1000 / Math.max(avg, 0.5)));
     statusText.textContent = `${w}×${h} · ${avg.toFixed(0)} ms · ${estFps} ${I18N[lang].fpsLabel}`;
-    if (fpsCount >= 10) {
+    lastStatusW = w;
+    lastStatusH = h;
+    if (sizeChanged || fpsCount >= 10) {
       fpsAccum = 0;
       fpsCount = 0;
     }
@@ -1265,8 +1334,8 @@ async function init(): Promise<void> {
   // Smart auto-fit zoom driven by ResizeObserver
   const ro = new ResizeObserver(() => {
     updateHintText();
-    if (currentWork && workspace) {
-      applyCanvasDisplaySize(workspace.width, workspace.height);
+    if (currentWork) {
+      applyCanvasDisplaySize();
     }
   });
   ro.observe(stage);

@@ -385,12 +385,7 @@ export function buildStreetTree(): AuthoredVolumeIR {
   );
   const canopyEnvelope = sdf.transform(sdf.ellipsoid([7.5, 7.5, 6.4]), { pos: [0.0, 0.0, 23.5] });
   const canopySmooth = sdf.normalTransfer(canopyMass, canopyEnvelope, 0.65);
-  const canopyNode = sdf.scatter(canopySmooth, 'cream', {
-    seed: 1087,
-    count: 14,
-    clusterSize: 2,
-    minSpacing: 3,
-  });
+  const canopyNode = canopySmooth;
 
   const planterPart = b.definePart('treePlanter', 'curbStone', sdf.union([planter, soil], 'hard'));
   const trunkPart = b.definePart('treeTrunk', 'woodDark', trunkNode);

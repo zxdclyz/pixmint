@@ -25,6 +25,7 @@ export interface UiStrings {
   autoOrbit: string;
   livingAnim: string;
   density: string;
+  densityHint: string;
   sun: string;
   sunDefault: string;
   zoom: string;
@@ -86,7 +87,8 @@ export const I18N: Record<Lang, UiStrings> = {
     insetToggle: '1× Inset',
     autoOrbit: 'Orbit',
     livingAnim: 'Animate',
-    density: 'Density',
+    density: 'Pixel Density',
+    densityHint: 'Pixel density — finer pixels at the same display size',
     sun: 'Sun',
     sunDefault: 'Reset sun',
     zoom: 'Zoom',
@@ -147,6 +149,7 @@ export const I18N: Record<Lang, UiStrings> = {
     autoOrbit: '旋转',
     livingAnim: '动画',
     density: '像素密度',
+    densityHint: '像素密度——显示大小不变，像素更精细',
     sun: '太阳',
     sunDefault: '默认光照',
     zoom: '缩放',

@@ -16,13 +16,13 @@
 
 <p>
   <img src="docs/media/autumn-shrine.gif" width="49%" alt="暮色紫红背景上的红叶神社与灯笼池动态微缩场景：河灯缓缓漂过太鼓桥、锦鲤游弋、水车悠转" />
-  <img src="docs/media/alpine-express.gif" width="49%" alt="清透晨雾蓝天背景上的高山峡谷高架桥蒸汽列车：4 节车厢穿梭隧道与三拱高架桥" />
+  <img src="docs/media/deku-sanctuary.gif" width="49%" alt="林雾浅绿背景上的德库树与大师剑切块圣殿微缩场景：樱花树冠、下沉水晶池、切面瀑布、木桥与呀哈哈" />
 </p>
 <p>
-  <img src="docs/media/game-ruins-quest.gif" width="49%" alt="远古遗迹动作 RPG 阳光砂岩圣殿实机画面：关节主角、悬浮符文水晶、弹性史莱姆与精灵伙伴，纯 CPU 渲染" />
-  <img src="docs/media/game-neon-skyway.gif" width="49%" alt="霓虹赛博高架城雨夜广场实机画面：悬浮跑车、磁悬浮舱、送货无人机与赛博信使，纯 CPU 渲染" />
+  <img src="docs/media/alpine-express.gif" width="49%" alt="清透晨雾蓝天背景上的高山峡谷高架桥蒸汽列车：4 节车厢穿梭隧道与三拱高架桥" />
+  <img src="docs/media/mecha-hangar.gif" width="49%" alt="深石板蓝背景上的战术机甲机库切块微缩场景：含 4 个运动角色" />
 </p>
-<sub><strong>上：</strong>红叶神社与灯笼池 &amp; 高山特快蒸汽列车（<code>D=1.5</code>，1.476 暖暮色 vs 冷晴日双联，约 477 KiB） &nbsp;·&nbsp; <strong>下：</strong>远古遗迹动作 RPG &amp; 霓虹赛博高架城（严格 <code>16:9</code> 独立定制 <code>960×540</code> 游戏世界，纯 CPU，约 628 KiB）</sub>
+<sub>4 个精选切块微缩箱庭，统一 <code>1210×820</code>（<code>1.476</code>，<code>D=1.5</code>，纯 CPU，明暗对角棋盘格，合计约 1.55 MiB）—— <strong>上：</strong>红叶神社与灯笼池 &amp; 德库树与大师剑圣殿 &nbsp;·&nbsp; <strong>下：</strong>高山特快蒸汽列车 &amp; 战术机甲机库</sub>
 
 </div>
 
@@ -57,9 +57,19 @@
 
 ---
 
-## 场景画廊（10 个动态微缩场景）
+## 全铺 2.5D 游戏世界
 
-<sub>上方 4 个主视觉场景 + 下方 6 个画廊场景，共 10 个动态场景（另含 2 枚技术拆解 GIF 与 1 张精灵图卡，总计 13 项视觉素材：12 张动态 GIF + 1 张 PNG-8），全部纯 CPU <code>D=1.5</code> 渲染，<code>0</code> 越界色、<code>0</code> 半透明。</sub>
+<p align="center">
+  <img src="docs/media/game-canyon-sanctum.gif" width="49%" alt="峡谷遗迹圣殿阳光 2.5D 赤陶峡谷 RPG 世界：无缝连续瀑布、巡游冒险者与守卫石像，纯 CPU 渲染" />
+  <img src="docs/media/game-frost-citadel.gif" width="49%" alt="月夜霜雪要塞冬夜 2.5D 堡垒 RPG 世界：尖顶帽法师、霜狐、拱桥冰渡船、水车与飘雪，纯 CPU 渲染" /><br />
+  <sub>两幅独立定制 <code>yaw=34°</code> 四层高差 <code>960×540</code>（<code>16:9</code>，8.0s，双联约 620 KiB，暖漠日照 vs 月夜霜雪）—— <strong>左：</strong><strong>峡谷遗迹圣殿</strong>（阳光赤陶峡谷、无缝连续瀑布、巡游冒险者与守卫石像） &nbsp;·&nbsp; <strong>右：</strong><strong>月夜霜雪要塞</strong>（冬夜堡垒、原创尖顶帽法师与霜狐、拱桥冰渡船、水车与飘雪）</sub>
+</p>
+
+---
+
+## 场景画廊（11 个动态场景）
+
+<sub>上方 4 个主视觉微缩箱庭 + 2 个全铺游戏世界 + 下方 5 个画廊箱庭，共 11 个动态场景（另含 2 枚管线/密度拆解 GIF 与 1 张精灵图卡，总计 14 项视觉素材：13 张动态 GIF + 1 张 PNG-8），全部纯 CPU <code>D=1.5</code> 渲染，<code>0</code> 越界色、<code>0</code> 半透明。</sub>
 
 <p align="center">
   <img src="docs/media/sundial-plaza.gif" width="100%" alt="暖米白背景上的日晷钟楼广场 24 小时动态太阳阴影延时摄影" /><br />
@@ -67,16 +77,6 @@
 </p>
 
 <table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/media/mecha-hangar.gif" width="100%" alt="1.5x 密度战术机甲机库动态场景，含 4 个运动角色" /><br />
-      <sub><strong>战术机甲机库</strong> — 4 个运动角色（<code>1.25</code>，9.6s）</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/media/lighthouse-cove.gif" width="100%" alt="海崖灯塔湾动态场景，清透晨曦海天与随浪起伏的渔船和浮标" /><br />
-      <sub><strong>海崖灯塔湾</strong> — 随浪起伏的渔船与浮标（<code>1.25</code>，4.8s）</sub>
-    </td>
-  </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/media/street-corner.gif" width="100%" alt="暖米白背景上的阳光街角咖啡馆 360 度平滑环绕旋转" /><br />
@@ -87,12 +87,17 @@
       <sub><strong>深夜拉面街</strong> — 深夜靛蓝舒缓 360° 环绕（<code>1.22</code>，12.0s）</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/media/lighthouse-cove.gif" width="100%" alt="深邃海岸暮色背景上的海崖灯塔湾动态场景，随浪起伏的渔船和浮标" /><br />
+      <sub><strong>海崖灯塔湾</strong> — 海岸暮色、起伏渔船与浮标（<code>1.476</code>，4.8s）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/media/floating-windmill.gif" width="100%" alt="清透吉卜力蓝天背景上的天空风车岛动态场景：风车旋转投射移动阴影、飞艇悬浮" /><br />
+      <sub><strong>天空风车岛</strong> — 风车旋转、动态投影与悬浮飞艇（<code>1.476</code>，9.6s）</sub>
+    </td>
+  </tr>
 </table>
-
-<p align="center">
-  <img src="docs/media/floating-windmill.gif" width="82%" alt="清透吉卜力蓝天背景上的天空风车岛动态场景：风车旋转投射移动阴影、飞艇悬浮" /><br />
-  <sub><strong>天空风车岛</strong> — 风车旋转、动态投影与悬浮飞艇（<code>1210×820</code>，9.6s 静谧循环）</sub>
-</p>
 
 ### 同源 8 方向透明精灵图
 

@@ -482,12 +482,7 @@ export function buildMeadowTree(): AuthoredVolumeIR {
   );
   const envelope = sdf.transform(sdf.ellipsoid([6.0, 6.0, 5.2]), { pos: [0.0, 0.0, 13.0] });
   const canopySmooth = sdf.normalTransfer(canopyMass, envelope, 0.65);
-  const canopyNode = sdf.scatter(canopySmooth, 'blossom', {
-    seed: 2048,
-    count: 14,
-    clusterSize: 2,
-    minSpacing: 2.5,
-  });
+  const canopyNode = canopySmooth;
 
   const trunkPart = b.definePart('meadow-tree-trunk', 'woodDark', trunkNode);
   const canopyPart = b.definePart('meadow-tree-canopy', 'meadowGrass', canopyNode);
